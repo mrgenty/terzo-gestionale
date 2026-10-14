@@ -17,7 +17,10 @@ import {
   storicoDescrizioni,
   type MovimentoEsteso,
 } from '@/data/repo/movimenti';
-import { piattaforma } from '@/platform';
+import { piattaforma, type FileLetto } from '@/platform';
+import { archiviaDocumento } from '@/data/repo/documenti';
+import { DocumentiCollegati } from '../componenti/DocumentiCollegati';
+import { AttribuzioniMovimento } from '../componenti/Attribuzioni';
 import { SheetContent } from '@/ui/overlay';
 import { Button } from '@/ui/button';
 import { Campo, DataInput, ImportoInput, Input, Select } from '@/ui/form';
@@ -92,6 +95,7 @@ export function PannelloMovimento({
   const [contoDest, setContoDest] = React.useState<number | null>(null);
   const [controparte, setControparte] = React.useState('');
   const [allegato, setAllegato] = React.useState<string | null>(null);
+  const [daArchiviare, setDaArchiviare] = React.useState<FileLetto | null>(null);
   const [salvataggio, setSalvataggio] = React.useState(false);
   const [errori, setErrori] = React.useState<Record<string, string>>({});
   const caricato = React.useRef(false);
@@ -160,7 +164,18 @@ export function PannelloMovimento({
         await aggiornaMovimento(db, esistente.id, valori);
         return esistente.id;
       }
-      return creaMovimento(db, valori);
+      const id = await creaMovimento(db, valori);
+      if (daArchiviare) {
+        await archiviaDocumento(db, {
+          titolo: daArchiviare.nome.replace(/\.[^.]+$/, ''),
+          classe: tipo === 'uscita' ? 'fattura' : 'ricevuta',
+          dataDocumento: data,
+          nomeFile: daArchiviare.nome,
+          bytes: daArchiviare.bytes,
+          collegamenti: [{ ambito: 'movimento', riferimentoId: id }],
+        });
+      }
+      return id;
     });
     setSalvataggio(false);
     if (r === undefined) return;
@@ -369,9 +384,9 @@ export function PannelloMovimento({
           </datalist>
 
           <div>
-            <div className="mb-1.5 text-sm font-medium">Allegato (facoltativo)</div>
-            {allegato ? (
-              <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
+            <div className="mb-1.5 text-sm font-medium">Giustificativi (facoltativo)</div>
+            {allegato && (
+              <div className="mb-2 flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
                 <Paperclip className="size-4 text-muted-foreground" />
                 <button
                   type="button"
@@ -391,6 +406,29 @@ export function PannelloMovimento({
                   <X />
                 </Button>
               </div>
+            )}
+            {esistente ? (
+              <DocumentiCollegati
+                ambito="movimento"
+                riferimentoId={esistente.id}
+                classe="fattura"
+                disabilitato={bloccato}
+                compatto
+              />
+            ) : daArchiviare ? (
+              <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
+                <Paperclip className="size-4 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{daArchiviare.nome}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Togli il file"
+                  onClick={() => setDaArchiviare(null)}
+                >
+                  <X />
+                </Button>
+              </div>
             ) : (
               <Button
                 type="button"
@@ -400,18 +438,24 @@ export function PannelloMovimento({
                 onClick={async () => {
                   const f = await piattaforma.apriFile({
                     nome: 'Documenti',
-                    estensioni: ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'doc', 'docx', 'xlsx'],
+                    estensioni: ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'webp', 'doc', 'docx', 'xlsx'],
                   });
-                  if (f) setAllegato(await piattaforma.salvaAllegato(voce, f));
+                  if (f) setDaArchiviare(f);
                 }}
               >
                 <Paperclip /> Allega scontrino o fattura
               </Button>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
-              Il file viene copiato nella cartella dell'ente.
+              I file vengono salvati nell'archivio documentale dell'ente e inclusi nei backup.
             </p>
           </div>
+          {esistente && esistente.tipo !== 'giroconto' && (
+            <div>
+              <div className="mb-1.5 text-sm font-medium">Attribuito a</div>
+              <AttribuzioniMovimento movimento={esistente} disabilitato={bloccato} />
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2 border-t bg-muted/40 px-6 py-4">
           {esistente && !bloccato && (

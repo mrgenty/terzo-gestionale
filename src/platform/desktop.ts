@@ -166,6 +166,14 @@ export function creaPiattaformaDesktop(): Piattaforma {
     async apriAllegato(voce, riferimento) {
       await openPath(await join(await cartellaEnti(), `${voce.id}-allegati`, riferimento));
     },
+    async apriFileTemporaneo(nome, bytes) {
+      // copia temporanea nella cartella dati (sostituita a ogni apertura dello stesso nome)
+      const dir = await join(await appConfigDir(), 'aperti');
+      if (!(await exists(dir))) await mkdir(dir, { recursive: true });
+      const percorso = await join(dir, nome.replace(/[\\/:*?"<>|]/g, '_'));
+      await writeFile(percorso, bytes);
+      await openPath(percorso);
+    },
     allaChiusura(fn) {
       const w = getCurrentWindow();
       void w.onCloseRequested(async (e) => {

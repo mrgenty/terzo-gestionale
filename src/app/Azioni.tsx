@@ -26,7 +26,8 @@ import { PannelloMovimento } from './pannelli/PannelloMovimento';
 import { PannelloSocio } from './pannelli/PannelloSocio';
 import { PannelloQuota } from './pannelli/PannelloQuota';
 import { PannelloDonazione } from './pannelli/PannelloDonazione';
-import { NAVIGAZIONE } from './navigazione';
+import { navigazioneVisibile } from './navigazione';
+import { useModuli } from './componenti/Attribuzioni';
 
 /** Filtro della palette: tutte le parole cercate devono comparire (niente corrispondenze "sparse"). */
 function filtraPalette(valore: string, ricerca: string) {
@@ -136,6 +137,7 @@ function Palette({
   azioni: Azioni;
 }) {
   const { db, esercizi } = useApp();
+  const navigazione = navigazioneVisibile(useModuli());
   const nav = useNavigate();
   const [soci, setSoci] = React.useState<SocioEsteso[]>([]);
   const [movimenti, setMovimenti] = React.useState<MovimentoEsteso[]>([]);
@@ -233,16 +235,18 @@ function Palette({
                 ))}
               </Command.Group>
               <Command.Group heading="Pagine" className={gruppoCls}>
-                {NAVIGAZIONE.flatMap((g) => g.voci).map((v) => (
-                  <Command.Item
-                    key={v.to}
-                    className={voceCls}
-                    value={`vai a ${v.etichetta}`}
-                    onSelect={() => esegui(() => nav(v.to))}
-                  >
-                    <v.icona /> {v.etichetta}
-                  </Command.Item>
-                ))}
+                {navigazione
+                  .flatMap((g) => g.voci)
+                  .map((v) => (
+                    <Command.Item
+                      key={v.to}
+                      className={voceCls}
+                      value={`vai a ${v.etichetta}`}
+                      onSelect={() => esegui(() => nav(v.to))}
+                    >
+                      <v.icona /> {v.etichetta}
+                    </Command.Item>
+                  ))}
               </Command.Group>
               {mostraDati && (
                 <Command.Group heading="Soci" className={gruppoCls}>

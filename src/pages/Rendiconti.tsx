@@ -11,13 +11,13 @@ import {
   FileDown,
   FileSpreadsheet,
   Info,
-  Lock,
+  ClipboardCheck,
   LockOpen,
   Scale,
   Sparkles,
   XCircle,
 } from 'lucide-react';
-import { analizzaRendiconto, chiudiEsercizio, type AnalisiRendiconto } from '@/data/repo/rendiconti';
+import { analizzaRendiconto, type AnalisiRendiconto } from '@/data/repo/rendiconti';
 import {
   aggiornaEsercizio,
   impostaSaldoDichiarato,
@@ -31,7 +31,7 @@ import { avvisoScelta } from '@/domain/ammissibilita';
 import { documentoModelloD, documentoModelloE, type Riga } from '@/domain/rendiconto/documento';
 import { ETICHETTE_E } from '@/domain/config/modelloE';
 import { FONTI } from '@/domain/config/normativa';
-import { formatData, oggiISO } from '@/domain/date';
+import { formatData } from '@/domain/date';
 import { formatEuro, parseEuro } from '@/domain/money';
 import type { Esercizio } from '@/domain/types';
 import { Button } from '@/ui/button';
@@ -85,7 +85,6 @@ export function Rendiconti() {
     [esercizio.id],
   );
   const [voce, setVoce] = React.useState<Riga | null>(null);
-  const [chiusura, setChiusura] = React.useState(false);
   const [riapertura, setRiapertura] = React.useState(false);
 
   if (!dati) return <SkeletonPagina />;
@@ -249,8 +248,10 @@ export function Rendiconti() {
             </ul>
             <div className="flex flex-wrap gap-2 border-t px-5 py-4">
               {esercizio.stato === 'aperto' ? (
-                <Button onClick={() => setChiusura(true)} disabled={analisi.bloccato}>
-                  <Lock /> Chiudi l'esercizio {esercizio.nome}
+                <Button asChild>
+                  <Link to="/chiusura">
+                    <ClipboardCheck /> Chiusura guidata dell'esercizio {esercizio.nome}
+                  </Link>
                 </Button>
               ) : (
                 <Button variant="outline" onClick={() => setRiapertura(true)}>
@@ -264,28 +265,6 @@ export function Rendiconti() {
 
       <DettaglioVoce voce={voce} esercizioId={esercizio.id} onChiudi={() => setVoce(null)} />
 
-      <Conferma
-        aperto={chiusura}
-        onAperto={setChiusura}
-        titolo={`Chiudere l'esercizio ${esercizio.nome}?`}
-        descrizione="I movimenti diventeranno in sola lettura e i saldi finali verranno riportati come saldi iniziali dell'esercizio successivo. Potrai riaprirlo in caso di errori."
-        testoConferma="Chiudi esercizio"
-        onConferma={async () => {
-          const anticipata = oggiISO() <= esercizio.dataFine;
-          const r = await esegui(() => chiudiEsercizio(db, esercizio.id, { anticipata }));
-          if (r)
-            toast.success(`Esercizio ${esercizio.nome} chiuso`, {
-              description: `Saldi riportati sull'esercizio ${r.piano.nuovoEsercizio.nome}`,
-            });
-        }}
-      >
-        {oggiISO() <= esercizio.dataFine && (
-          <Avviso tono="avviso" icona={AlertTriangle}>
-            L'esercizio non è ancora terminato (finisce il {formatData(esercizio.dataFine)}). Chiudilo solo se
-            sei sicuro che non ci saranno altri movimenti.
-          </Avviso>
-        )}
-      </Conferma>
       <Conferma
         aperto={riapertura}
         onAperto={setRiapertura}

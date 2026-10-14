@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: EUPL-1.2
+import type { ModuliEnte } from '@/data/repo/gestione';
 import {
   ArrowLeftRight,
+  CalendarDays,
+  ClipboardCheck,
+  FolderArchive,
+  Gauge,
+  Percent,
+  PiggyBank,
+  CalendarRange,
   BookUser,
   CalendarClock,
   DatabaseBackup,
@@ -21,6 +29,8 @@ export interface VoceNav {
   to: string;
   etichetta: string;
   icona: LucideIcon;
+  /** Voce visibile solo se il modulo è attivo per l'ente. */
+  modulo?: keyof ModuliEnte;
 }
 
 export const NAVIGAZIONE: { sezione: string | null; voci: VoceNav[] }[] = [
@@ -30,6 +40,17 @@ export const NAVIGAZIONE: { sezione: string | null; voci: VoceNav[] }[] = [
       { to: '/', etichetta: 'Home', icona: LayoutDashboard },
       { to: '/prima-nota', etichetta: 'Prima nota', icona: ArrowLeftRight },
       { to: '/rendiconti', etichetta: 'Rendiconti', icona: FileChartColumn },
+      { to: '/chiusura', etichetta: 'Chiusura esercizio', icona: ClipboardCheck },
+    ],
+  },
+  {
+    sezione: 'Gestione',
+    voci: [
+      { to: '/eventi', etichetta: 'Eventi', icona: CalendarDays },
+      { to: '/raccolte', etichetta: 'Raccolte fondi', icona: PiggyBank },
+      { to: '/cinque-per-mille', etichetta: '5 per mille', icona: Percent, modulo: 'cinquePerMille' },
+      { to: '/budget', etichetta: 'Budget', icona: Gauge },
+      { to: '/documenti', etichetta: 'Documenti', icona: FolderArchive },
     ],
   },
   {
@@ -38,6 +59,7 @@ export const NAVIGAZIONE: { sezione: string | null; voci: VoceNav[] }[] = [
       { to: '/soci', etichetta: 'Libro soci', icona: BookUser },
       { to: '/quote', etichetta: 'Quote', icona: IdCard },
       { to: '/volontari', etichetta: 'Volontari', icona: HandHeart },
+      { to: '/turni', etichetta: 'Turni volontari', icona: CalendarRange },
       { to: '/donazioni', etichetta: 'Donazioni', icona: HeartHandshake },
     ],
   },
@@ -59,3 +81,8 @@ export const NAVIGAZIONE: { sezione: string | null; voci: VoceNav[] }[] = [
     ],
   },
 ];
+
+/** Navigazione senza le voci dei moduli non attivi. */
+export function navigazioneVisibile(moduli: ModuliEnte) {
+  return NAVIGAZIONE.map((g) => ({ ...g, voci: g.voci.filter((v) => !v.modulo || moduli[v.modulo]) }));
+}

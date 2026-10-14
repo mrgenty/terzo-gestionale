@@ -59,6 +59,8 @@ export interface Piattaforma {
   // --- allegati
   salvaAllegato(voce: VoceEnte, file: FileLetto): Promise<string>;
   apriAllegato(voce: VoceEnte, riferimento: string): Promise<void>;
+  /** Apre con il programma predefinito un file letto dall'archivio documentale. */
+  apriFileTemporaneo(nome: string, bytes: Uint8Array, mime: string): Promise<void>;
 
   /** Registra una funzione da eseguire alla chiusura della finestra (backup automatico). */
   allaChiusura(fn: () => Promise<void>): void;

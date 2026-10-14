@@ -32,7 +32,8 @@ import { useApp } from './stato';
 import { useTema } from './preferenze';
 import { Logo } from './Logo';
 import { AzioniProvider, useAzioni } from './Azioni';
-import { NAVIGAZIONE } from './navigazione';
+import { navigazioneVisibile } from './navigazione';
+import { useModuli } from './componenti/Attribuzioni';
 import { Home } from '@/pages/Home';
 import { PrimaNota } from '@/pages/PrimaNota';
 import { PianoConti } from '@/pages/PianoConti';
@@ -47,10 +48,18 @@ import { Privacy } from '@/pages/Privacy';
 import { Backup } from '@/pages/Backup';
 import { Importa } from '@/pages/Importa';
 import { Impostazioni } from '@/pages/Impostazioni';
+import { Eventi, SchedaEvento } from '@/pages/Eventi';
+import { Raccolte, SchedaRaccolta } from '@/pages/Raccolte';
+import { CinquePerMille, SchedaCinquePerMille } from '@/pages/CinquePerMille';
+import { Documenti } from '@/pages/Documenti';
+import { Turni } from '@/pages/Turni';
+import { Budget } from '@/pages/Budget';
+import { Chiusura } from '@/pages/Chiusura';
 
 function Sidebar() {
   const { ente, chiudiEnte } = useApp();
   const [tema, setTema] = useTema();
+  const navigazione = navigazioneVisibile(useModuli());
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar">
       <div className="flex h-14 items-center gap-2.5 px-4">
@@ -58,7 +67,7 @@ function Sidebar() {
         <span className="font-semibold tracking-tight">Terzo Gestionale</span>
       </div>
       <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-2" aria-label="Navigazione principale">
-        {NAVIGAZIONE.map((g, i) => (
+        {navigazione.map((g, i) => (
           <div key={i}>
             {g.sezione && (
               <div className="px-2.5 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -238,6 +247,16 @@ export function Layout() {
                 <Route path="/backup" element={<Backup />} />
                 <Route path="/importa" element={<Importa />} />
                 <Route path="/impostazioni" element={<Impostazioni />} />
+                <Route path="/eventi" element={<Eventi />} />
+                <Route path="/eventi/:id" element={<SchedaEvento />} />
+                <Route path="/raccolte" element={<Raccolte />} />
+                <Route path="/raccolte/:id" element={<SchedaRaccolta />} />
+                <Route path="/cinque-per-mille" element={<CinquePerMille />} />
+                <Route path="/cinque-per-mille/:id" element={<SchedaCinquePerMille />} />
+                <Route path="/documenti" element={<Documenti />} />
+                <Route path="/turni" element={<Turni />} />
+                <Route path="/budget" element={<Budget />} />
+                <Route path="/chiusura" element={<Chiusura />} />
                 <Route path="*" element={<Home />} />
               </Routes>
             </div>

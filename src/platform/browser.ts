@@ -172,6 +172,9 @@ export function creaPiattaformaBrowser(): Piattaforma {
             : 'application/octet-stream';
       window.open(URL.createObjectURL(new Blob([b as BlobPart], { type: tipo })), '_blank');
     },
+    async apriFileTemporaneo(_nome, bytes, mime) {
+      window.open(URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime })), '_blank');
+    },
     allaChiusura(fn) {
       window.addEventListener('pagehide', () => void fn());
     },

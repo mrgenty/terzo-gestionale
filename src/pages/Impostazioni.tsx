@@ -10,6 +10,7 @@ import {
   ImagePlus,
   Info,
   Landmark,
+  LayoutGrid,
   Lock,
   LockOpen,
   Palette,
@@ -61,6 +62,7 @@ import { Campo, ImportoInput, Input, Interruttore, Select, Switch } from '@/ui/f
 import { Conferma } from '@/ui/overlay';
 import { cn } from '@/ui/cn';
 import { esegui, useApp, useDati } from '@/app/stato';
+import { MODULI_PREDEFINITI, type ModuliEnte } from '@/data/repo/gestione';
 import { useTema, useZoom, ZOOM_MAX, ZOOM_MIN } from '@/app/preferenze';
 
 export function Impostazioni() {
@@ -77,6 +79,9 @@ export function Impostazioni() {
           </TabsTrigger>
           <TabsTrigger value="esercizi">
             <CalendarRange /> Esercizi
+          </TabsTrigger>
+          <TabsTrigger value="moduli">
+            <LayoutGrid /> Moduli
           </TabsTrigger>
           <TabsTrigger value="aspetto">
             <Palette /> Aspetto
@@ -96,6 +101,9 @@ export function Impostazioni() {
         </TabsContent>
         <TabsContent value="esercizi">
           <SchedaEsercizi />
+        </TabsContent>
+        <TabsContent value="moduli">
+          <SchedaModuli />
         </TabsContent>
         <TabsContent value="aspetto">
           <SchedaAspetto />
@@ -745,6 +753,69 @@ function SchedaNormativa() {
         </p>
       </div>
     </Card>
+  );
+}
+
+function SchedaModuli() {
+  const { db } = useApp();
+  const { dati } = useDati(async (d) => ({
+    moduli: await leggiImpostazione<ModuliEnte>(d, 'moduli', MODULI_PREDEFINITI),
+    rappresentante: await leggiImpostazione(d, 'rappresentanteLegale', { nome: '', cf: '' }),
+  }));
+  const [r, setR] = React.useState({ nome: '', cf: '' });
+  React.useEffect(() => {
+    if (dati) setR(dati.rappresentante);
+  }, [dati]);
+  if (!dati) return null;
+  const salvaR = () => {
+    const v = { nome: r.nome.trim(), cf: r.cf.trim().toUpperCase() };
+    if (v.nome !== dati.rappresentante.nome || v.cf !== dati.rappresentante.cf)
+      void esegui(
+        () => scriviImpostazione(db, 'rappresentanteLegale', v).then(() => true),
+        'Rappresentante legale salvato',
+      );
+  };
+  return (
+    <div className="space-y-6">
+      <Card className="p-5">
+        <h2 className="mb-1 font-semibold">Sezioni facoltative</h2>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Eventi, raccolte fondi, turni, budget e archivio documenti sono sempre disponibili. Le sezioni qui
+          sotto servono solo ad alcuni enti: attivale se ti riguardano. Disattivarle non cancella alcun dato.
+        </p>
+        <Interruttore
+          etichetta="5 per mille"
+          descrizione="Per gli enti iscritti al RUNTS e accreditati al riparto del contributo: annualità percepite, spese finanziate, accantonamenti, Mod. A e B, relazione e scadenze."
+          checked={dati.moduli.cinquePerMille}
+          onChange={(v) =>
+            void esegui(
+              () => scriviImpostazione(db, 'moduli', { ...dati.moduli, cinquePerMille: v }).then(() => true),
+              v ? 'Sezione 5 per mille attivata' : 'Sezione 5 per mille nascosta',
+            )
+          }
+        />
+      </Card>
+      <Card className="p-5">
+        <h2 className="mb-1 font-semibold">Rappresentante legale</h2>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Compare nei rendiconti del 5 per mille (Mod. A e B), che vanno firmati dal rappresentante legale.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo etichetta="Nome e cognome">
+            <Input value={r.nome} onChange={(e) => setR({ ...r, nome: e.target.value })} onBlur={salvaR} />
+          </Campo>
+          <Campo etichetta="Codice fiscale">
+            <Input
+              value={r.cf}
+              maxLength={16}
+              className="uppercase"
+              onChange={(e) => setR({ ...r, cf: e.target.value })}
+              onBlur={salvaR}
+            />
+          </Campo>
+        </div>
+      </Card>
+    </div>
   );
 }
 

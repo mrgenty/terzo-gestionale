@@ -124,7 +124,8 @@ export async function caricaDemo(db: Db, oggi: DataISO = oggiISO()) {
       note: null,
     });
   }
-  for (const d of demo.donazioni) {
+  // in ordine di data, così le ricevute sono numerate in ordine cronologico
+  for (const d of [...demo.donazioni].sort((a, b) => a.data.localeCompare(b.data))) {
     await registraDonazione(db, {
       personaId: persone.get(d.persona)!,
       data: d.data,
@@ -182,6 +183,18 @@ export async function caricaDemo(db: Db, oggi: DataISO = oggiISO()) {
   });
   // chiusura degli esercizi completi (riporto saldi)
   for (const e of demo.esercizi) if (e.chiudi) await chiudiEsercizio(db, esercizi.get(e.nome)!, { oggi });
+  // scadenze già sbrigate nell'ente di esempio
+  const anno = Number(oggi.slice(0, 4));
+  for (const chiave of [
+    `approvazione-${anno - 1}`,
+    `runts-${anno - 1}`,
+    `quote-${anno - 1}`,
+    `quote-${anno}`,
+  ]) {
+    await db.execute("INSERT OR IGNORE INTO scadenzeCompletate (chiave, il) VALUES (?, datetime('now'))", [
+      chiave,
+    ]);
+  }
   await scriviImpostazione(db, 'demo', true);
   notificaModifica('*');
 }

@@ -217,9 +217,7 @@ export function documentoModelloD(
   ]);
 
   const inv = SEZIONE_INVESTIMENTI;
-  const invRighe: [Riga | null, Riga | null][] = [
-    [riga(inv.titoloUscite, null, null, 'titolo'), riga(inv.titoloEntrate, null, null, 'titolo')],
-  ];
+  const invRighe: [Riga | null, Riga | null][] = [];
   inv.uscite.forEach((e, i) => {
     const cu = codiceVoce('uscite', 'INV', i + 1);
     const ce = codiceVoce('entrate', 'INV', i + 1);
@@ -286,7 +284,13 @@ export function documentoModelloD(
     conPrecedente: prec != null,
     tabelle: [
       { tipo: 'doppia', intestazioneSx: 'USCITE', intestazioneDx: 'ENTRATE', righe: gestione },
-      { tipo: 'doppia', intestazioneSx: '', intestazioneDx: '', righe: invRighe },
+      // nel Mod. D i titoli della tabella investimenti fanno da intestazione delle colonne
+      {
+        tipo: 'doppia',
+        intestazioneSx: inv.titoloUscite,
+        intestazioneDx: inv.titoloEntrate,
+        righe: invRighe,
+      },
       riepilogo(cor, prec, L),
       cassaBanca(cor, prec, L),
     ],

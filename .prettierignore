@@ -1,3 +1,5 @@
 dist
 src-tauri
 docs
+node_modules
+dist

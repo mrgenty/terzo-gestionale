@@ -106,7 +106,12 @@ describe('Modello D', () => {
 
   it('il documento contiene esattamente le diciture ufficiali', () => {
     const c = calcolaColonna(aggregaPerVoce([], categorie).perVoce, { cassa: 0, depositi: 0 });
-    const etichette = righeDocumento(documentoModelloD(c, null)).map((r) => r.etichetta);
+    const doc = documentoModelloD(c, null);
+    expect(doc.tabelle[1]).toMatchObject({
+      intestazioneSx: SEZIONE_INVESTIMENTI.titoloUscite,
+      intestazioneDx: SEZIONE_INVESTIMENTI.titoloEntrate,
+    });
+    const etichette = righeDocumento(doc).map((r) => r.etichetta);
     for (const s of SEZIONI_GESTIONE) {
       expect(etichette).toContain(s.titoloUscite);
       expect(etichette).toContain(s.titoloEntrate);

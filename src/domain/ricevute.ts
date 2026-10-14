@@ -65,8 +65,9 @@ export function contenutoRicevuta(
   const nome = nomePersona(donatore);
   const residenza = [
     donatore.indirizzo,
-    [donatore.cap, donatore.comune].filter(Boolean).join(' '),
-    donatore.provincia ? `(${donatore.provincia})` : '',
+    [donatore.cap, donatore.comune, donatore.provincia ? `(${donatore.provincia})` : '']
+      .filter(Boolean)
+      .join(' '),
   ]
     .filter(Boolean)
     .join(', ');
@@ -115,8 +116,7 @@ export function contenutoRicevuta(
       `Codice fiscale ${ente.codiceFiscale}`,
       [
         ente.indirizzo,
-        [ente.cap, ente.comune].filter(Boolean).join(' '),
-        ente.provincia ? `(${ente.provincia})` : '',
+        [ente.cap, ente.comune, ente.provincia ? `(${ente.provincia})` : ''].filter(Boolean).join(' '),
       ]
         .filter(Boolean)
         .join(', '),

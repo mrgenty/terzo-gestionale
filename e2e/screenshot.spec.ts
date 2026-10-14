@@ -73,6 +73,14 @@ const PAGINE: { nome: string; url: string; attesa?: string; azione?: (p: Page) =
       await p.getByTestId('nuovo').click();
     },
   },
+  { nome: '24-eventi', url: '/#/eventi' },
+  { nome: '25-scheda-evento', url: '/#/eventi/1' },
+  { nome: '26-raccolta-fondi', url: '/#/raccolte/1', attesa: 'rendiconto-raccolta' },
+  { nome: '27-cinque-per-mille', url: '/#/cinque-per-mille/1', attesa: 'rendiconto-5x1000' },
+  { nome: '28-turni', url: '/#/turni?evento=1' },
+  { nome: '29-budget', url: '/#/budget', attesa: 'indicatori' },
+  { nome: '30-documenti', url: '/#/documenti' },
+  { nome: '31-chiusura', url: '/#/chiusura', attesa: 'controlli-chiusura' },
 ];
 
 for (const tema of ['chiaro', 'scuro'] as const) {

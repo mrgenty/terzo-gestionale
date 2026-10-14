@@ -1,0 +1,130 @@
+# Terzo Gestionale
+
+Gestionale desktop **gratuito e open source** per gli Enti del Terzo Settore italiani (APS, ODV e altri ETS):
+libro soci, quote, prima nota, rendiconto per cassa **Modello D** e **Modello E**, volontari, donazioni e ricevute,
+verbali, scadenze, privacy e backup. Funziona **offline**, senza account, senza server e senza telemetria: i dati
+restano sul tuo computer.
+
+![Home](docs/screenshot/chiaro/02-home.png)
+
+> **Avvertenza.** Il software non sostituisce la consulenza di un professionista. Verifica sempre rendiconti e
+> documenti prima di approvarli, depositarli o consegnarli.
+
+## Installazione (utenti)
+
+1. Scarica l'installatore per il tuo sistema:
+   - **Windows**: `Terzo Gestionale_0.1.0_x64-setup.exe` (consigliato) oppure `Terzo Gestionale_0.1.0_x64_it-IT.msi`;
+   - **macOS**: `.dmg`; **Linux**: `.AppImage` o `.deb` (da compilare sul rispettivo sistema, vedi sotto).
+2. Avvia l'installatore e segui i passaggi. Su Windows serve WebView2, già presente su Windows 10/11 aggiornati.
+3. Apri **Terzo Gestionale**: scegli «Configura la tua associazione» (4 passi, meno di 3 minuti) oppure «Prova con
+   dati di esempio» per fare pratica con l'«Associazione Demo APS».
+
+Il manuale per l'utente è in [docs/MANUALE.md](docs/MANUALE.md).
+
+**Dove sono i dati.** Un file SQLite per ente in `%APPDATA%\it.terzogestionale.app\enti\` (Windows),
+`~/Library/Application Support/it.terzogestionale.app/enti/` (macOS), `~/.config/it.terzogestionale.app/enti/`
+(Linux). I backup automatici vanno in `Documenti\Terzo Gestionale - Backup` (cartella modificabile).
+**Non aprire lo stesso file da più computer tramite cartelle sincronizzate** (Dropbox, OneDrive…).
+
+## Funzionalità
+
+| Modulo | Cosa fa |
+|---|---|
+| Ente e impostazioni | anagrafica, logo, personalità giuridica, RUNTS, inizio esercizio, conti (cassa, banca, posta) con saldi iniziali, più enti nello stesso programma |
+| Libro soci | tessera progressiva, domanda, delibera di ammissione, cessazione e causa, storico quote, stampa PDF del libro |
+| Volontari | registro dei volontari non occasionali, assicurazione, avvisi per chi non è coperto, stampa PDF |
+| Quote | quota per esercizio, pagamenti che generano l'entrata in prima nota, morosi, lettere di sollecito PDF |
+| Prima nota | entrate, uscite e giroconti in un pannello laterale, suggerimento della categoria, allegati, saldi in tempo reale, chiusura esercizio con riporto saldi e blocco modifiche |
+| Piano dei conti | categorie con icona mappate su una voce del Mod. D (modificabili), piano predefinito per APS/ODV |
+| Rendiconti | procedura guidata sui modelli ammessi, Modello D ed E con confronto anno precedente, anteprima con voci cliccabili, PDF ed Excel, quadratura, figurativi, checklist |
+| Donazioni | erogazioni in denaro e beni, ricevuta numerata per anno (art. 83 CTS), registro delle ricevute |
+| Verbali | assemblea e consiglio, modelli precompilati, numerazione progressiva, PDF |
+| Scadenze | approvazione bilancio, deposito RUNTS, 5 per mille, polizze, cariche sociali, scadenze personali |
+| Privacy | consensi con storico, informativa PDF, export dei dati in PDF/JSON, anonimizzazione nel rispetto dei libri obbligatori |
+| Backup | automatici all'apertura e alla chiusura (ultimi 30), manuali, ripristino con verifica di integrità, password facoltativa |
+| Import | soci e movimenti da Excel/CSV con abbinamento guidato delle colonne e segnalazione degli errori |
+
+Altre comodità: palette comandi **Ctrl+K**, pulsante **+ Nuovo**, «Annulla» per 5 secondi al posto dei popup di
+conferma, tema chiaro/scuro/automatico, zoom con **Ctrl +/−**, tabelle con ricerca, filtri ed export Excel.
+
+Esempi generati con l'ente demo: [docs/esempi/](docs/esempi/) (Modello D ed E in PDF e XLSX, libro soci,
+registro volontari, ricevuta).
+
+## Sviluppo
+
+Requisiti: Node.js 20+ (testato con 24), Rust stabile (testato con 1.99), su Windows Visual Studio Build Tools
+con il carico «Sviluppo di applicazioni desktop C++». Vedi i [prerequisiti di Tauri](https://v2.tauri.app/start/prerequisites/).
+
+```bash
+npm install
+npm run dev          # frontend nel browser con sql.js (http://localhost:1420)
+npm run tauri dev    # app desktop in sviluppo
+npm run test         # test unitari e di integrazione (Vitest)
+npm run lint         # ESLint + Prettier
+npm run typecheck    # TypeScript
+npm run screenshots  # test end-to-end Playwright + screenshot in docs/screenshot
+npm run tauri build  # installatori (Windows: .msi e .exe NSIS)
+```
+
+Per i test Playwright serve una volta `npx playwright install chromium`.
+
+### Struttura del progetto
+
+```
+src/
+  domain/          logica pura e testata (nessuna dipendenza dalla UI)
+    config/        normativa.ts (soglie e date), modelloD.ts, modelloE.ts, pianoDeiConti.ts, modelliVerbali.ts
+    rendiconto/    calcolo.ts (Mod. D e aggregazione Mod. E), documento.ts (impaginazione comune)
+    ammissibilita.ts, quadratura.ts, esercizi.ts, soci.ts, volontari.ts, scadenze.ts, privacy.ts,
+    importazione.ts, ricevute.ts, numerazione.ts, backup.ts, money.ts, date.ts, demo.ts
+  data/            interfaccia Db, adapter tauri-plugin-sql e sql.js, migrazioni, repository
+  platform/        servizi del sistema (desktop Tauri / browser IndexedDB)
+  lib/             PDF (pdfmake), Excel (ExcelJS), password
+  ui/              componenti (shadcn/ui personalizzati), tabella, glossario dei termini
+  app/             avvio, layout, palette, pannelli laterali
+  pages/           una pagina per modulo
+src-tauri/         shell nativa Tauri 2
+e2e/               test Playwright e screenshot
+docs/              normativa, decisioni, manuale, screenshot, esempi
+```
+
+Architettura, schema del database e mappature dei modelli: [PLAN.md](PLAN.md). Scelte interpretative e tecniche:
+[docs/DECISIONI.md](docs/DECISIONI.md).
+
+## Fonti normative (consultate il 14/10/2026)
+
+Testi scaricati in [docs/normativa/](docs/normativa/), con estratto e confronto in
+[ESTRATTO.md](docs/normativa/ESTRATTO.md):
+
+- D.Lgs. 117/2017 (Codice del Terzo settore), art. 13, testo vigente – normattiva.it;
+- DM Ministero del Lavoro 5 marzo 2020, G.U. n. 102 del 18/04/2020, Allegato 1 (Modelli A, B, C, D) – gazzettaufficiale.it e lavoro.gov.it;
+- DM Ministero del Lavoro 18 febbraio 2026, G.U. n. 67 del 21/03/2026, Modello E – gazzettaufficiale.it;
+- Circolare Ministero del Lavoro n. 6 del 17 aprile 2026 – lavoro.gov.it;
+- Circolare n. 6 del 9 agosto 2024 e Nota n. 10358 del 14 luglio 2022 – lavoro.gov.it.
+
+Le diciture dei Modelli D ed E sono state verificate riga per riga anche sul rendering grafico dei PDF ufficiali.
+
+## Parti DA VERIFICARE
+
+- **Corrispondenza Modello E → Modello D**: dedotta dalla Circ. 6/2026 (ogni riga = totale della sezione), non
+  pubblicata come tabella ufficiale.
+- **Esercizio di riferimento per la soglia dei 60.000 €**: le fonti lo indicano espressamente solo per la scelta
+  tra cassa e competenza (esercizio precedente); applicato anche al Mod. E, configurabile.
+- **Enti con personalità giuridica sotto 60.000 €** dopo il 21/03/2026: per prudenza il Mod. D non è indicato
+  come ammesso (configurabile).
+- **Deposito RUNTS per esercizi non solari** e **termine di approvazione** (4 mesi, configurabile): da verificare
+  con lo statuto.
+- Le note ministeriali del 2026 diverse dalla Circ. 6/2026 sono state valutate solo dal titolo.
+
+## Limiti noti
+
+- Non genera i Modelli A, B, C (bilancio per competenza), il bilancio sociale, la fatturazione elettronica.
+- Nessuna sincronizzazione cloud né uso contemporaneo da più computer.
+- La password dell'ente blocca l'apertura dal programma ma **non cifra il file** (vedi DECISIONI T-04).
+- I PDF usano il font Roboto incluso in pdfmake; l'interfaccia usa Inter.
+- Installatori macOS e Linux: la configurazione è pronta, ma vanno compilati sui rispettivi sistemi (testato solo
+  Windows).
+
+## Licenza
+
+[EUPL-1.2](LICENSE). Copyright dei contributori di Terzo Gestionale.

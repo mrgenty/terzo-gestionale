@@ -83,8 +83,9 @@ export function creaPiattaformaDesktop(): Piattaforma {
       await writeFile(voce.file, bytes);
     },
     async salvaFile(nomeSuggerito, bytes, filtro) {
+      const base = await documentDir().catch(() => appConfigDir());
       const percorso = await save({
-        defaultPath: await join(await documentDir(), nomeSuggerito),
+        defaultPath: await join(base, nomeSuggerito),
         filters: filtro ? [{ name: filtro.nome, extensions: filtro.estensioni }] : undefined,
       });
       if (!percorso) return null;
@@ -105,9 +106,17 @@ export function creaPiattaformaDesktop(): Piattaforma {
       return typeof p === 'string' ? p : null;
     },
     async cartellaBackupPredefinita() {
-      const dir = await join(await documentDir(), 'Terzo Gestionale - Backup');
-      if (!(await exists(dir))) await mkdir(dir, { recursive: true });
-      return dir;
+      // Documenti può essere reindirizzata o non disponibile (OneDrive, unità di rete):
+      // in quel caso i backup vanno nella cartella dati dell'app
+      try {
+        const dir = await join(await documentDir(), 'Terzo Gestionale - Backup');
+        if (!(await exists(dir))) await mkdir(dir, { recursive: true });
+        return dir;
+      } catch {
+        const dir = await join(await appConfigDir(), 'backup');
+        if (!(await exists(dir))) await mkdir(dir, { recursive: true });
+        return dir;
+      }
     },
     async scriviBackup(db, cartella, nomeFile) {
       if (!(await exists(cartella))) await mkdir(cartella, { recursive: true });

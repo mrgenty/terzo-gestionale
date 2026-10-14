@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: EUPL-1.2
 /** Prima nota: movimenti di entrata, uscita e giroconti. */
 import { assicuraModificabile } from '@/domain/esercizi';
+import {
+  ETICHETTE_AMBITO,
+  validaImputazione,
+  type Ambito,
+  type ContestoAttribuzione,
+} from '@/domain/attribuzioni';
 import type { DataISO } from '@/domain/date';
 import type { Movimento, TipoMovimento } from '@/domain/types';
 import type { Db, Istruzione } from '../db';
@@ -157,6 +163,7 @@ export async function aggiornaMovimento(db: Db, id: number, patch: Partial<Nuovo
   }
   const nuovo: NuovoMovimento = { ...attuale, ...patch };
   const es = await valida(db, nuovo);
+  await verificaAttribuzioni(db, id, nuovo);
   await db.execute(
     `UPDATE movimenti SET esercizioId = ?, data = ?, tipo = ?, contoId = ?, contoDestinazioneId = ?, importo = ?, descrizione = ?,
             controparte = ?, categoriaId = ?, allegato = ? WHERE id = ?`,
@@ -185,6 +192,9 @@ export async function eliminaMovimento(db: Db, id: number): Promise<Istantanea[]
   const ist = [
     await istantanea(db, 'movimenti', 'id = ?', [id]),
     await istantanea(db, 'pagamentiQuote', 'movimentoId = ?', [id]),
+    // ripristinati con "Annulla" insieme al movimento (il database li cancella a cascata)
+    await istantanea(db, 'imputazioni', 'movimentoId = ?', [id]),
+    await istantanea(db, 'documentiCollegamenti', "ambito = 'movimento' AND riferimentoId = ?", [id]),
   ];
   // la donazione resta (è un dato del registro ricevute): si scollega solo il movimento
   await db.batch([
@@ -232,4 +242,59 @@ export async function controparti(db: Db): Promise<string[]> {
     'SELECT controparte FROM movimenti WHERE controparte IS NOT NULL GROUP BY controparte ORDER BY COUNT(*) DESC LIMIT 200',
   );
   return r.map((x) => x.controparte);
+}
+
+/**
+ * Una modifica del movimento non deve rendere incoerenti le attribuzioni già fatte
+ * (es. importo ridotto sotto la parte attribuita, categoria spostata fuori dalla sezione C).
+ */
+async function verificaAttribuzioni(db: Db, id: number, nuovo: NuovoMovimento) {
+  const imp = await db.select<{
+    ambito: Ambito;
+    riferimentoId: number;
+    importo: number;
+    voce: string | null;
+    daAccantonamento: number;
+  }>('SELECT ambito, riferimentoId, importo, voce, daAccantonamento FROM imputazioni WHERE movimentoId = ?', [
+    id,
+  ]);
+  if (!imp.length) return;
+  const voceD =
+    nuovo.categoriaId == null
+      ? null
+      : ((
+          await db.select<{ voceD: string }>('SELECT voceD FROM categorie WHERE id = ?', [nuovo.categoriaId])
+        )[0]?.voceD ?? null);
+  const mov = { id, data: nuovo.data, tipo: nuovo.tipo, importo: nuovo.importo, voceD };
+  for (const i of imp) {
+    const ctx: ContestoAttribuzione =
+      i.ambito === 'evento'
+        ? { ambito: 'evento' }
+        : i.ambito === 'raccolta'
+          ? {
+              ambito: 'raccolta',
+              ...((
+                await db.select<{ tipoRaccolta: 'occasionale' | 'abituale'; nome: string }>(
+                  'SELECT tipo AS tipoRaccolta, nome FROM raccolteFondi WHERE id = ?',
+                  [i.riferimentoId],
+                )
+              )[0] ?? { tipoRaccolta: 'occasionale', nome: '' }),
+            }
+          : {
+              ambito: 'cinquepermille',
+              ...((
+                await db.select<{ annoFinanziario: number; dataPercezione: string | null }>(
+                  'SELECT annoFinanziario, dataPercezione FROM cinquePerMille WHERE id = ?',
+                  [i.riferimentoId],
+                )
+              )[0] ?? { annoFinanziario: Number(nuovo.data.slice(0, 4)), dataPercezione: null }),
+            };
+    const altre = imp.filter((x) => !(x.ambito === i.ambito && x.riferimentoId === i.riferimentoId));
+    const esito = validaImputazione({ ...i, daAccantonamento: !!i.daAccantonamento }, mov, altre, ctx);
+    if (esito.errori.length) {
+      throw new ErroreUtente(
+        `Il movimento è attribuito a ${ETICHETTE_AMBITO[i.ambito].toLowerCase()}: con questa modifica l'attribuzione non sarebbe più valida (${esito.errori[0]}) Modifica o rimuovi prima l'attribuzione.`,
+      );
+    }
+  }
 }

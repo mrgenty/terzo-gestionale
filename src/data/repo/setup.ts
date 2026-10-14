@@ -25,6 +25,7 @@ import {
 } from './registri';
 import { creaPersona, creaSocio, impostaQuota, registraPagamentoQuota } from './soci';
 import { chiudiEsercizio } from './rendiconti';
+import { caricaDemoGestione } from './demoGestione';
 
 export interface DatiPrimoAvvio {
   ente: Ente;
@@ -181,6 +182,11 @@ export async function caricaDemo(db: Db, oggi: DataISO = oggiISO()) {
     completata: 0,
     chiave: null,
   });
+  // eventi, raccolte fondi, 5 per mille, budget, turni e documenti (prima della chiusura del 2025)
+  const idVolontari = (
+    await db.select<{ id: number }>('SELECT id FROM volontari WHERE dataFine IS NULL ORDER BY id')
+  ).map((v) => v.id);
+  await caricaDemoGestione(db, oggi, persone, idVolontari);
   // chiusura degli esercizi completi (riporto saldi)
   for (const e of demo.esercizi) if (e.chiudi) await chiudiEsercizio(db, esercizi.get(e.nome)!, { oggi });
   // scadenze già sbrigate nell'ente di esempio

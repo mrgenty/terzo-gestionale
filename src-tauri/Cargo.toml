@@ -1,0 +1,29 @@
+[package]
+name = "terzo-gestionale"
+version = "0.1.0"
+description = "Gestionale desktop gratuito e open source per Enti del Terzo Settore"
+authors = ["Terzo Gestionale contributors"]
+license = "EUPL-1.2"
+edition = "2021"
+
+[lib]
+name = "terzo_gestionale_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

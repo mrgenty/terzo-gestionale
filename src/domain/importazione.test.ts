@@ -114,3 +114,39 @@ describe('import movimenti', () => {
     expect(r.errori[0].messaggi).toEqual(['La riga ha sia entrata sia uscita']);
   });
 });
+
+describe('import ripetuto', () => {
+  const ctx = {
+    categorie: [],
+    conti: [{ id: 1, nome: 'Banca' }],
+    contoPredefinitoId: 1,
+    esercizi: [{ dataInizio: '2026-01-01', dataFine: '2026-12-31', stato: 'aperto' as const }],
+  };
+  const intest = ['Data', 'Descrizione', 'Importo'];
+  const righe = [
+    ['05/01/2026', 'Affitto gennaio', '-450,00'],
+    ['06/01/2026', 'Offerta', '10'],
+    ['06/01/2026', 'Offerta', '10'],
+  ];
+  it('riconosce i movimenti già presenti, rispettando i duplicati legittimi nel file', () => {
+    const m = abbinaColonne(intest, CAMPI_MOVIMENTI);
+    const esistenti = [
+      { data: '2026-01-05', tipo: 'uscita', importo: 45000, contoId: 1, descrizione: 'AFFITTO gennaio' },
+      { data: '2026-01-06', tipo: 'entrata', importo: 1000, contoId: 1, descrizione: 'Offerta' },
+    ];
+    const r = validaMovimenti(righe, m, { ...ctx, esistenti });
+    expect(r.valide.map((v) => v.duplicato)).toEqual([true, true, false]);
+    expect(validaMovimenti(righe, m, ctx).valide.every((v) => !v.duplicato)).toBe(true);
+  });
+  it('legge CSV con punto e virgola e importi italiani', async () => {
+    const { leggiFoglio } = await import('@/lib/excel');
+    const csv = 'Data;Descrizione;Importo\n05/01/2026;Affitto;-1.234,50\n06/01/2026;"Offerta; festa";10\n';
+    const f = await leggiFoglio('movimenti.csv', new TextEncoder().encode(csv));
+    const r = validaMovimenti(f.righe, abbinaColonne(f.intestazioni, CAMPI_MOVIMENTI), ctx);
+    expect(r.errori).toEqual([]);
+    expect(r.valide.map((v) => [v.descrizione, v.importo, v.tipo])).toEqual([
+      ['Affitto', 123450, 'uscita'],
+      ['Offerta; festa', 1000, 'entrata'],
+    ]);
+  }, 30_000);
+});

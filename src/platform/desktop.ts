@@ -142,6 +142,16 @@ export function creaPiattaformaDesktop(): Piattaforma {
       return out;
     },
     leggiFileBackup: (p) => readFile(p),
+    async esportaBytes(db) {
+      // copia temporanea coerente nella cartella dati, letta e subito eliminata
+      const tmp = await join(await appConfigDir(), `esportazione-${Date.now()}.sqlite`);
+      await db.esporta(tmp);
+      try {
+        return await readFile(tmp);
+      } finally {
+        await remove(tmp).catch(() => undefined);
+      }
+    },
     eliminaFileBackup: (p) => remove(p),
     async apriCartella(percorso) {
       await openPath(percorso);

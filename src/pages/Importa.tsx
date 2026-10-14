@@ -17,13 +17,14 @@ import { formatData } from '@/domain/date';
 import { formatEuro } from '@/domain/money';
 import { elencoCategorie, elencoConti, elencoEsercizi } from '@/data/repo/ente';
 import { elencoSoci } from '@/data/repo/soci';
+import { elencoMovimenti } from '@/data/repo/movimenti';
 import { importaMovimenti, importaSoci } from '@/data/repo/privacyImport';
 import { leggiFoglio, esportaTabella } from '@/lib/excel';
 import { salvaXlsx } from '@/lib/salva';
 import { piattaforma } from '@/platform';
 import { Button } from '@/ui/button';
 import { Avviso, Badge, Card, CardHeader, PageHeader, Tabs, TabsList, TabsTrigger } from '@/ui/misc';
-import { Select } from '@/ui/form';
+import { Checkbox, Select } from '@/ui/form';
 import { cn } from '@/ui/cn';
 import { esegui, messaggioErrore, useApp, useDati } from '@/app/stato';
 
@@ -98,6 +99,7 @@ export function Importa() {
     conti: await elencoConti(d),
     esercizi: await elencoEsercizi(d),
     soci: await elencoSoci(d),
+    movimenti: await elencoMovimenti(d),
   }));
   React.useEffect(() => {
     if (!contoPred && ctx?.conti.length)
@@ -130,13 +132,19 @@ export function Importa() {
       conti: ctx.conti,
       contoPredefinitoId: contoPred ?? 0,
       esercizi: ctx.esercizi,
+      esistenti: ctx.movimenti.filter((m) => m.tipo !== 'giroconto'),
     });
   }, [foglio, ctx, mappa, tipo, contoPred]);
+  const [saltaDuplicati, setSaltaDuplicati] = React.useState(true);
+  const daImportare = (esito?.valide ?? []).filter(
+    (v) => !(saltaDuplicati && 'duplicato' in v && v.duplicato),
+  );
+  const nDuplicati = (esito?.valide ?? []).filter((v) => 'duplicato' in v && v.duplicato).length;
 
   const mancanti = campi.filter((c) => c.obbligatorio && !(mappa[c.chiave] >= 0));
   const importoMancante =
     tipo === 'movimenti' && !(mappa.importo >= 0) && !(mappa.entrata >= 0) && !(mappa.uscita >= 0);
-  const pronto = esito && esito.valide.length > 0 && !mancanti.length && !importoMancante;
+  const pronto = esito && daImportare.length > 0 && !mancanti.length && !importoMancante;
 
   const importa = async () => {
     if (!esito) return;
@@ -144,7 +152,7 @@ export function Importa() {
     const n = await esegui(() =>
       tipo === 'soci'
         ? importaSoci(db, esito.valide as Parameters<typeof importaSoci>[1])
-        : importaMovimenti(db, esito.valide as Parameters<typeof importaMovimenti>[1]),
+        : importaMovimenti(db, daImportare as Parameters<typeof importaMovimenti>[1]),
     );
     setImportando(false);
     if (n) {
@@ -277,6 +285,12 @@ export function Importa() {
                     <Badge tono="entrata">
                       <CheckCircle2 /> {esito.valide.length} righe pronte
                     </Badge>
+                    {nDuplicati > 0 && (
+                      <label className="flex items-center gap-1.5 text-sm">
+                        <Checkbox checked={saltaDuplicati} onCheckedChange={(v) => setSaltaDuplicati(!!v)} />
+                        Salta {nDuplicati} righe già registrate
+                      </label>
+                    )}
                     {esito.errori.length > 0 && (
                       <Badge tono="uscita">
                         <XCircle /> {esito.errori.length} righe con errori (non verranno importate)
@@ -286,7 +300,7 @@ export function Importa() {
                 }
                 azioni={
                   <Button onClick={() => void importa()} disabled={!pronto} caricamento={importando}>
-                    Importa {esito.valide.length} {tipo === 'soci' ? 'soci' : 'movimenti'}
+                    Importa {daImportare.length} {tipo === 'soci' ? 'soci' : 'movimenti'}
                   </Button>
                 }
               />

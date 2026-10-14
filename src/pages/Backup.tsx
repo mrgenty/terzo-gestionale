@@ -8,6 +8,7 @@ import {
   FolderOpen,
   HardDriveDownload,
   History,
+  KeyRound,
   Lock,
   RotateCcw,
   ShieldCheck,
@@ -19,10 +20,12 @@ import { piattaforma, type InfoBackup } from '@/platform';
 import { Button } from '@/ui/button';
 import { Avviso, Badge, Card, CardHeader, PageHeader } from '@/ui/misc';
 import { Input, Interruttore, Label } from '@/ui/form';
-import { Conferma } from '@/ui/overlay';
+import { Conferma, Dialog, DialogContent, DialogFooter } from '@/ui/overlay';
 import { esegui, messaggioErrore, useApp, useDati } from '@/app/stato';
 import { cartellaBackup, eseguiBackup, impostazioniBackup, ripristinaBackup } from '@/app/backup';
 import { creaHash, type HashPassword } from '@/lib/password';
+import { cifra, decifra, eCifrato, ESTENSIONE_CIFRATA } from '@/lib/cifratura';
+import { nomeFileBackup } from '@/domain/backup';
 
 const MOTIVI: Record<string, string> = {
   apertura: 'Apertura',
@@ -58,7 +61,12 @@ export function Backup() {
     if (p) toast.success('Backup creato e verificato', { description: p });
   };
 
+  const [cifrato, setCifrato] = React.useState<{ nome: string; bytes: Uint8Array } | null>(null);
   const prepara = async (nome: string, bytes: Uint8Array) => {
+    if (eCifrato(bytes)) {
+      setCifrato({ nome, bytes });
+      return;
+    }
     const esito = await verificaBackup(bytes, piattaforma.wasmUrl);
     if (!esito.valido) {
       toast.error('Il file non può essere ripristinato', { description: esito.errori.join(' ') });
@@ -163,7 +171,7 @@ export function Backup() {
               onClick={async () => {
                 const f = await piattaforma.apriFile({
                   nome: 'Backup Terzo Gestionale',
-                  estensioni: ['sqlite', 'db'],
+                  estensioni: ['sqlite', 'db', 'enc'],
                 });
                 if (f) await prepara(f.nome, f.bytes);
               }}
@@ -230,7 +238,23 @@ export function Backup() {
         </ul>
       </Card>
 
+      <CopiaCifrata />
+
       <PasswordEnte protetto={!!dati?.password} />
+
+      <ChiediPassword
+        aperto={!!cifrato}
+        titolo="Backup cifrato"
+        descrizione={`Inserisci la password usata per cifrare «${cifrato?.nome ?? ''}».`}
+        testoConferma="Decifra"
+        onAnnulla={() => setCifrato(null)}
+        onConferma={async (pwd) => {
+          const c = cifrato!;
+          const bytes = await decifra(c.bytes, pwd);
+          setCifrato(null);
+          await prepara(c.nome.replace(/[.]enc$/, ''), bytes);
+        }}
+      />
 
       <Conferma
         aperto={!!daRipristinare}
@@ -330,6 +354,145 @@ function PasswordEnte({ protetto }: { protetto: boolean }) {
         {p1 && p1.length < 6 && <p className="text-sm text-muted-foreground">Almeno 6 caratteri.</p>}
         {p2 && p1 !== p2 && <p className="text-sm text-uscita">Le due password non coincidono.</p>}
       </div>
+    </Card>
+  );
+}
+
+/** Dialogo per chiedere una password (con conferma facoltativa). */
+function ChiediPassword({
+  aperto,
+  titolo,
+  descrizione,
+  testoConferma,
+  conferma,
+  onAnnulla,
+  onConferma,
+}: {
+  aperto: boolean;
+  titolo: string;
+  descrizione: string;
+  testoConferma: string;
+  conferma?: boolean;
+  onAnnulla: () => void;
+  onConferma: (pwd: string) => Promise<void>;
+}) {
+  const [p1, setP1] = React.useState('');
+  const [p2, setP2] = React.useState('');
+  const [errore, setErrore] = React.useState<string | null>(null);
+  const [inCorso, setInCorso] = React.useState(false);
+  React.useEffect(() => {
+    if (aperto) {
+      setP1('');
+      setP2('');
+      setErrore(null);
+    }
+  }, [aperto]);
+  const valida = conferma ? p1.length >= 8 && p1 === p2 : p1.length > 0;
+  return (
+    <Dialog open={aperto} onOpenChange={(v) => !v && onAnnulla()}>
+      <DialogContent titolo={titolo} descrizione={descrizione}>
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!valida) return;
+            setInCorso(true);
+            setErrore(null);
+            try {
+              await onConferma(p1);
+            } catch (err) {
+              setErrore((err as Error).message);
+            } finally {
+              setInCorso(false);
+            }
+          }}
+        >
+          <Input
+            type="password"
+            autoFocus
+            placeholder="Password"
+            value={p1}
+            onChange={(e) => setP1(e.target.value)}
+            aria-label="Password"
+            autoComplete="new-password"
+          />
+          {conferma && (
+            <Input
+              type="password"
+              placeholder="Ripeti la password"
+              value={p2}
+              onChange={(e) => setP2(e.target.value)}
+              aria-label="Ripeti la password"
+              autoComplete="new-password"
+            />
+          )}
+          {conferma && p1 && p1.length < 8 && (
+            <p className="text-sm text-muted-foreground">Almeno 8 caratteri.</p>
+          )}
+          {conferma && p2 && p1 !== p2 && (
+            <p className="text-sm text-uscita">Le due password non coincidono.</p>
+          )}
+          {errore && <p className="text-sm text-uscita">{errore}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onAnnulla}>
+              Annulla
+            </Button>
+            <Button type="submit" disabled={!valida} caricamento={inCorso}>
+              {testoConferma}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Copia cifrata da portare fuori dal computer (chiavetta, cloud, email al tesoriere). */
+function CopiaCifrata() {
+  const { db, ente } = useApp();
+  const [aperto, setAperto] = React.useState(false);
+  return (
+    <Card className="mt-6">
+      <CardHeader
+        titolo={
+          <span className="flex items-center gap-2">
+            <KeyRound className="size-4" /> Copia cifrata
+          </span>
+        }
+        descrizione="Per portare i dati fuori da questo computer (chiavetta, cloud, consegna al nuovo tesoriere): il file è protetto da una password e illeggibile senza."
+        azioni={
+          <Button variant="outline" onClick={() => setAperto(true)}>
+            <Lock /> Esporta copia cifrata…
+          </Button>
+        }
+      />
+      <p className="px-5 pb-5 text-sm text-muted-foreground">
+        Conserva la password in un luogo sicuro: senza password la copia non può essere ripristinata da
+        nessuno, nemmeno da noi. I backup automatici restano in chiaro nella cartella scelta, sul tuo
+        computer.
+      </p>
+      <ChiediPassword
+        aperto={aperto}
+        conferma
+        titolo="Esporta copia cifrata"
+        descrizione="Scegli una password di almeno 8 caratteri."
+        testoConferma="Cifra e salva"
+        onAnnulla={() => setAperto(false)}
+        onConferma={async (pwd) => {
+          const chiaro = await piattaforma.esportaBytes(db);
+          const file = await cifra(chiaro, pwd);
+          const nome = nomeFileBackup(ente.denominazione, new Date(), 'manuale').replace(
+            '.tgbak.sqlite',
+            ESTENSIONE_CIFRATA,
+          );
+          const p = await piattaforma.salvaFile(nome, file, { nome: 'Backup cifrato', estensioni: ['enc'] });
+          setAperto(false);
+          if (p)
+            toast.success('Copia cifrata salvata', {
+              description: piattaforma.tipo === 'desktop' ? p : undefined,
+            });
+        }}
+      />
     </Card>
   );
 }

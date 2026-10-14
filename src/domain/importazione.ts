@@ -177,6 +177,8 @@ export interface MovimentoImport {
   contoId: number;
   controparte: string | null;
   avvisi: string[];
+  /** Sembra già registrato (stessa data, tipo, importo, conto e descrizione): di norma si salta. */
+  duplicato: boolean;
 }
 
 export interface EsitoValidazione<T> {
@@ -277,9 +279,23 @@ export function validaMovimenti(
     contoPredefinitoId: number;
     /** Esercizi modificabili: le righe fuori da questi intervalli sono errori. */
     esercizi: readonly { dataInizio: DataISO; dataFine: DataISO; stato: 'aperto' | 'chiuso' }[];
+    /** Movimenti già in archivio, per riconoscere un file importato due volte. */
+    esistenti?: readonly {
+      data: DataISO;
+      tipo: string;
+      importo: Centesimi;
+      contoId: number;
+      descrizione: string;
+    }[];
   },
 ): EsitoValidazione<MovimentoImport> {
   const valide: MovimentoImport[] = [];
+  const chiave = (m: { data: string; tipo: string; importo: number; contoId: number; descrizione: string }) =>
+    [m.data, m.tipo, m.importo, m.contoId, normalizza(m.descrizione)].join('|');
+  // quante volte ogni movimento è già presente: due righe identiche nel file sono legittime
+  // solo se in archivio ce ne sono meno
+  const giaPresenti = new Map<string, number>();
+  for (const e of ctx.esistenti ?? []) giaPresenti.set(chiave(e), (giaPresenti.get(chiave(e)) ?? 0) + 1);
   const errori: ErroreRiga[] = [];
   const catPerNome = new Map(ctx.categorie.map((c) => [normalizza(c.nome), c]));
   const contoPerNome = new Map(ctx.conti.map((c) => [normalizza(c.nome), c]));
@@ -341,6 +357,13 @@ export function validaMovimenti(
       errori.push({ riga: numero, messaggi: m });
       return;
     }
+    const k = chiave({ data, tipo, importo, contoId, descrizione });
+    const residui = giaPresenti.get(k) ?? 0;
+    const duplicato = residui > 0;
+    if (duplicato) {
+      giaPresenti.set(k, residui - 1);
+      avvisi.push('Sembra già registrato (stessa data, importo, conto e descrizione)');
+    }
     valide.push({
       riga: numero,
       data,
@@ -351,6 +374,7 @@ export function validaMovimenti(
       contoId,
       controparte: get('controparte') || null,
       avvisi,
+      duplicato,
     });
   });
   return { valide, errori };

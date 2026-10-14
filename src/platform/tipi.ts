@@ -52,6 +52,8 @@ export interface Piattaforma {
   elencoBackup(cartella: string): Promise<InfoBackup[]>;
   leggiFileBackup(percorso: string): Promise<Uint8Array>;
   eliminaFileBackup(percorso: string): Promise<void>;
+  /** Copia coerente del database come byte (per esportazioni cifrate). */
+  esportaBytes(db: Db): Promise<Uint8Array>;
   apriCartella(percorso: string): Promise<void>;
 
   // --- allegati

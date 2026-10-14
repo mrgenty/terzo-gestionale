@@ -146,6 +146,9 @@ export function creaPiattaformaBrowser(): Piattaforma {
       if (!b) throw new Error('File di backup non trovato');
       return b;
     },
+    async esportaBytes(db) {
+      return (await db.esporta())!;
+    },
     async eliminaFileBackup(percorso) {
       await cancella(`file:${percorso}`);
     },

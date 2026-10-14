@@ -41,14 +41,12 @@ describe('contratto con il comando nativo esegui_transazione', () => {
     vi.doMock('@tauri-apps/api/core', () => ({ invoke }));
     vi.doMock('@tauri-apps/plugin-sql', () => ({
       default: {
-        load: vi
-          .fn()
-          .mockResolvedValue({
-            path: 'sqlite:C:\\dati\\ente.sqlite',
-            execute: vi.fn(),
-            select: vi.fn(),
-            close: vi.fn(),
-          }),
+        load: vi.fn().mockResolvedValue({
+          path: 'sqlite:C:\\dati\\ente.sqlite',
+          execute: vi.fn(),
+          select: vi.fn(),
+          close: vi.fn(),
+        }),
       },
     }));
     const { TauriDb } = await import('./tauri');

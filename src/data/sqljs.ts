@@ -72,7 +72,11 @@ export class SqlJsDb implements Db {
     return this.coda.esegui(async () => {
       this.db.run('BEGIN');
       try {
-        for (const i of istruzioni) this.db.run(i.sql, normalizzaParametri(i.params));
+        for (const i of istruzioni) {
+          // senza parametri può essere uno script con più istruzioni (migrazioni)
+          if (i.params?.length) this.db.run(i.sql, normalizzaParametri(i.params));
+          else this.db.exec(i.sql);
+        }
         this.db.run('COMMIT');
       } catch (e) {
         this.db.run('ROLLBACK');

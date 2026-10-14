@@ -13,6 +13,8 @@ import type { VolontarioEsteso } from '@/data/repo/registri';
 import type { DonazioneEstesa } from '@/data/repo/registri';
 
 const GRIGIO = '#666666';
+export const NOTA_PROVVISORIO =
+  "Documento provvisorio: l'esercizio non è ancora chiuso o ci sono anomalie da sistemare. Non è il rendiconto da approvare e depositare.";
 const BORDO = '#9a9a9a';
 
 const piePagina =
@@ -114,6 +116,17 @@ export function pdfRendiconto(
     },
     ...(doc.modello === 'E'
       ? [{ text: 'ALLEGATO', alignment: 'right' as const, fontSize: 8, color: GRIGIO }]
+      : []),
+    ...(doc.stato === 'provvisorio'
+      ? [
+          {
+            text: NOTA_PROVVISORIO,
+            fontSize: 8,
+            bold: true,
+            color: '#9a3412',
+            margin: [0, 0, 0, 8] as [number, number, number, number],
+          },
+        ]
       : []),
     { text: doc.intestazione, bold: true, decoration: 'underline', fontSize: 11, margin: [0, 0, 0, 6] },
     { text: doc.titolo, bold: true, alignment: 'center', fontSize: 11 },
@@ -241,6 +254,9 @@ export function pdfRendiconto(
     pageSize: 'A4',
     pageMargins: [36, 36, 36, 40],
     info: meta(`${doc.intestazione} ${info.esercizio} – ${ente.denominazione}`),
+    ...(doc.stato === 'provvisorio'
+      ? { watermark: { text: 'PROVVISORIO', opacity: 0.07, bold: true, angle: -45 } }
+      : {}),
     defaultStyle: { font: 'Roboto', fontSize: 9 },
     footer: piePagina(`${ente.denominazione} – ${doc.intestazione} – Esercizio ${info.esercizio}`),
     content: contenuto,

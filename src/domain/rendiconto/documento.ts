@@ -58,6 +58,8 @@ export interface DocumentoRendiconto {
   sezioniTesto: { titolo: string; testo: string }[];
   /** true se c'è una colonna dell'esercizio precedente. */
   conPrecedente: boolean;
+  /** Provvisorio finché l'esercizio non è chiuso senza anomalie bloccanti. */
+  stato?: 'provvisorio' | 'definitivo';
 }
 
 const val = (c: ColonnaRendiconto | null, f: (c: ColonnaRendiconto) => Centesimi) => (c ? f(c) : null);

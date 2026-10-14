@@ -4,7 +4,7 @@
  * Regole e parametri in config/normativa.ts; interpretazioni in docs/DECISIONI.md.
  */
 import { NORMATIVA_PREDEFINITA, type ParametriNormativi } from './config/normativa';
-import { formatData } from './date';
+import { aggiungiGiorni, formatData } from './date';
 import { formatEuro, type Centesimi } from './money';
 import type { ColonnaRendiconto } from './rendiconto/calcolo';
 import type { Ente, Esercizio } from './types';
@@ -20,11 +20,26 @@ export interface Valutazione {
 
 export type FonteEntrate = 'precedente' | 'dichiarate' | 'corrente' | 'nessuna';
 
+/**
+ * Quanto è affidabile il dato usato per le soglie:
+ * - certa: esercizio precedente chiuso in archivio (o parametro "esercizio corrente" a esercizio chiuso);
+ * - dichiarata: indicata dall'utente;
+ * - provvisoria: esercizio precedente in archivio ma non ancora chiuso;
+ * - stimata: primo esercizio dell'ente, si usano le entrate dell'esercizio stesso;
+ * - mancante: nessun dato attendibile, il valore mostrato è solo indicativo.
+ */
+export type AffidabilitaEntrate = 'certa' | 'dichiarata' | 'provvisoria' | 'stimata' | 'mancante';
+
 export interface EntrateRiferimento {
   valore: Centesimi | null;
   fonte: FonteEntrate;
   /** Nome dell'esercizio da cui provengono le entrate (es. "2025"). */
   esercizio: string | null;
+  affidabilita?: AffidabilitaEntrate;
+  /** Data del primo movimento dell'esercizio precedente in archivio (per segnalare archivi parziali). */
+  primoMovimento?: string | null;
+  /** Inizio dell'esercizio precedente. */
+  inizioPrecedente?: string | null;
 }
 
 export interface EsitoAmmissibilita {
@@ -47,26 +62,56 @@ export function entrateRilevanti(
 }
 
 /**
- * Sceglie le entrate da confrontare con le soglie secondo il parametro configurato.
- * Se serve l'esercizio precedente ma non c'è, usa le entrate dichiarate dall'utente e,
- * in mancanza, quelle dell'esercizio corrente (con avviso).
+ * Sceglie le entrate da confrontare con le soglie (vedi DECISIONI.md D-03 e D-16):
+ * 1. esercizio precedente CHIUSO in archivio → dato certo;
+ * 2. entrate dichiarate dall'utente → prevalgono su un archivio precedente non chiuso (che può essere parziale);
+ * 3. esercizio precedente aperto in archivio → dato provvisorio;
+ * 4. primo esercizio dell'ente → entrate dell'esercizio stesso, come stima;
+ * 5. altrimenti → entrate dell'esercizio corrente, segnalate come dato mancante.
  */
 export function scegliEntrateRiferimento(
   args: {
-    precedente: { nome: string; entrate: Centesimi } | null;
+    precedente: {
+      nome: string;
+      entrate: Centesimi;
+      chiuso?: boolean;
+      dataInizio?: string;
+      primoMovimento?: string | null;
+    } | null;
     dichiarate: Centesimi | null;
-    corrente: { nome: string; entrate: Centesimi } | null;
+    corrente: { nome: string; entrate: Centesimi; chiuso?: boolean } | null;
+    primoEsercizio?: boolean;
   },
   p: ParametriNormativi = NORMATIVA_PREDEFINITA,
 ): EntrateRiferimento {
+  const prec = args.precedente;
   if (p.esercizioRiferimentoSoglia === 'precedente') {
-    if (args.precedente)
-      return { valore: args.precedente.entrate, fonte: 'precedente', esercizio: args.precedente.nome };
-    if (args.dichiarate != null) return { valore: args.dichiarate, fonte: 'dichiarate', esercizio: null };
+    if (prec && prec.chiuso !== false)
+      return { valore: prec.entrate, fonte: 'precedente', esercizio: prec.nome, affidabilita: 'certa' };
+    if (args.dichiarate != null)
+      return { valore: args.dichiarate, fonte: 'dichiarate', esercizio: null, affidabilita: 'dichiarata' };
+    if (prec)
+      return {
+        valore: prec.entrate,
+        fonte: 'precedente',
+        esercizio: prec.nome,
+        affidabilita: 'provvisoria',
+        primoMovimento: prec.primoMovimento ?? null,
+        inizioPrecedente: prec.dataInizio ?? null,
+      };
   }
-  if (args.corrente)
-    return { valore: args.corrente.entrate, fonte: 'corrente', esercizio: args.corrente.nome };
-  return { valore: null, fonte: 'nessuna', esercizio: null };
+  if (args.corrente) {
+    const affidabilita: AffidabilitaEntrate =
+      p.esercizioRiferimentoSoglia === 'corrente'
+        ? args.corrente.chiuso
+          ? 'certa'
+          : 'provvisoria'
+        : args.primoEsercizio
+          ? 'stimata'
+          : 'mancante';
+    return { valore: args.corrente.entrate, fonte: 'corrente', esercizio: args.corrente.nome, affidabilita };
+  }
+  return { valore: null, fonte: 'nessuna', esercizio: null, affidabilita: 'mancante' };
 }
 
 /** Il Mod. E vale per i bilanci degli esercizi in corso al 21/03/2026 o successivi (art. 3 DM 18/2/2026). */
@@ -94,13 +139,32 @@ export function valutaAmmissibilita(
   const inVigoreE = modelloEInVigore(esercizio, p);
   const dec = formatData(p.decorrenzaModelloE);
 
-  if (entrate.fonte === 'corrente') {
+  const aff =
+    entrate.affidabilita ??
+    (entrate.fonte === 'precedente' ? 'certa' : entrate.fonte === 'dichiarate' ? 'dichiarata' : 'mancante');
+  if (entrate.fonte === 'nessuna') {
     avvisi.push(
-      `Non ci sono dati dell'esercizio precedente: per le soglie uso le entrate di questo esercizio${entrate.esercizio ? ` (${entrate.esercizio})` : ''}. Puoi indicare le entrate dell'anno precedente nelle impostazioni dell'esercizio.`,
+      "Non ci sono ancora entrate registrate: la verifica delle soglie è solo indicativa. Indica le entrate dell'esercizio precedente nelle impostazioni dell'esercizio.",
     );
-  } else if (entrate.fonte === 'nessuna') {
-    avvisi.push('Non ci sono ancora entrate registrate: la verifica delle soglie è solo indicativa.');
-  } else if (entrate.fonte === 'dichiarate') {
+  } else if (aff === 'mancante') {
+    avvisi.push(
+      `Dato mancante: per le soglie conta l'esercizio precedente, che non è in archivio. Uso per ora le entrate di questo esercizio${entrate.esercizio ? ` (${entrate.esercizio})` : ''}, ma il risultato non è affidabile. Indica le entrate dell'esercizio precedente nelle impostazioni dell'esercizio, oppure segnala che è il primo esercizio dell'ente.`,
+    );
+  } else if (aff === 'stimata') {
+    avvisi.push(
+      `Primo esercizio dell'ente: per le soglie uso le entrate di questo esercizio${entrate.esercizio ? ` (${entrate.esercizio})` : ''}. Ricontrolla a fine esercizio, quando tutte le entrate saranno registrate.`,
+    );
+  } else if (aff === 'provvisoria') {
+    const parziale =
+      entrate.primoMovimento &&
+      entrate.inizioPrecedente &&
+      entrate.primoMovimento > aggiungiGiorni(entrate.inizioPrecedente, 45)
+        ? ` Il primo movimento registrato è del ${formatData(entrate.primoMovimento)}: l'archivio potrebbe non contenere tutto l'anno.`
+        : '';
+    avvisi.push(
+      `L'esercizio precedente${entrate.esercizio ? ` (${entrate.esercizio})` : ''} non è ancora chiuso: il valore delle entrate è provvisorio.${parziale} Se l'archivio è incompleto, indica le entrate effettive nelle impostazioni dell'esercizio.`,
+    );
+  } else if (aff === 'dichiarata') {
     avvisi.push("Per le soglie uso le entrate dell'esercizio precedente che hai indicato a mano.");
   }
 

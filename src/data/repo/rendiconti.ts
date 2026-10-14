@@ -90,8 +90,26 @@ export interface AnalisiRendiconto {
   precedente: DatiColonna | null;
   ammissibilita: EsitoAmmissibilita;
   checklist: VoceChecklist[];
-  /** La generazione è bloccata da movimenti senza categoria o con mappatura non valida. */
+  /** La generazione è bloccata da anomalie (movimenti senza categoria, incoerenti o fuori esercizio). */
   bloccato: boolean;
+  /** Definitivo solo a esercizio chiuso e senza anomalie bloccanti; altrimenti provvisorio. */
+  stato: 'provvisorio' | 'definitivo';
+  incoerenti: { tipoCategoria: number[]; fuoriEsercizio: number[] };
+}
+
+/** Movimenti incoerenti: categoria di tipo opposto, o data fuori dall'esercizio a cui sono assegnati. */
+export async function movimentiIncoerenti(db: Db, esercizioId: number) {
+  const tipoCategoria = await db.select<{ id: number }>(
+    `SELECT m.id FROM movimenti m JOIN categorie c ON c.id = m.categoriaId
+      WHERE m.esercizioId = ? AND m.tipo <> 'giroconto' AND c.tipo <> m.tipo`,
+    [esercizioId],
+  );
+  const fuoriEsercizio = await db.select<{ id: number }>(
+    `SELECT m.id FROM movimenti m JOIN esercizi e ON e.id = m.esercizioId
+      WHERE m.esercizioId = ? AND (m.data < e.dataInizio OR m.data > e.dataFine)`,
+    [esercizioId],
+  );
+  return { tipoCategoria: tipoCategoria.map((r) => r.id), fuoriEsercizio: fuoriEsercizio.map((r) => r.id) };
 }
 
 export async function analizzaRendiconto(db: Db, esercizioId: number): Promise<AnalisiRendiconto> {
@@ -100,15 +118,37 @@ export async function analizzaRendiconto(db: Db, esercizioId: number): Promise<A
   const esPrec = precedente(esercizi, corrente.esercizio);
   const prec = esPrec ? await calcolaEsercizio(db, esPrec.id) : null;
   const [ente, p] = await Promise.all([leggiEnte(db), parametriNormativi(db)]);
+  // un esercizio precedente aperto e senza movimenti non è un dato: è come se non ci fosse
   const precHaDati =
-    prec != null && (prec.colonna.totaleEntrateGestione !== 0 || prec.colonna.totaleUsciteGestione !== 0);
+    prec != null &&
+    (prec.esercizio.stato === 'chiuso' ||
+      prec.colonna.totaleEntrateGestione !== 0 ||
+      prec.colonna.totaleUsciteGestione !== 0);
+  const primoMovimento = precHaDati
+    ? ((
+        await db.select<{ d: string | null }>('SELECT MIN(data) AS d FROM movimenti WHERE esercizioId = ?', [
+          prec!.esercizio.id,
+        ])
+      )[0]?.d ?? null)
+    : null;
   const entrate = scegliEntrateRiferimento(
     {
       precedente: precHaDati
-        ? { nome: prec!.esercizio.nome, entrate: entrateRilevanti(prec!.colonna, p) }
+        ? {
+            nome: prec!.esercizio.nome,
+            entrate: entrateRilevanti(prec!.colonna, p),
+            chiuso: prec!.esercizio.stato === 'chiuso',
+            dataInizio: prec!.esercizio.dataInizio,
+            primoMovimento,
+          }
         : null,
       dichiarate: corrente.esercizio.entratePrecedentiDichiarate,
-      corrente: { nome: corrente.esercizio.nome, entrate: entrateRilevanti(corrente.colonna, p) },
+      corrente: {
+        nome: corrente.esercizio.nome,
+        entrate: entrateRilevanti(corrente.colonna, p),
+        chiuso: corrente.esercizio.stato === 'chiuso',
+      },
+      primoEsercizio: corrente.esercizio.primoEsercizio,
     },
     p,
   );
@@ -120,7 +160,16 @@ export async function analizzaRendiconto(db: Db, esercizioId: number): Promise<A
   );
   const q = corrente.quadratura;
   const nc = corrente.aggregazione.nonCategorizzati.length + corrente.aggregazione.mappaturaNonValida.length;
+  const incoerenti = await movimentiIncoerenti(db, esercizioId);
+  const ni = incoerenti.tipoCategoria.length + incoerenti.fuoriEsercizio.length;
   const checklist: VoceChecklist[] = [
+    {
+      chiave: 'coerenza',
+      testo: 'Nessun movimento incoerente (categoria di tipo opposto o data fuori esercizio)',
+      ok: ni === 0,
+      dettaglio: ni ? `${ni} movimenti da correggere` : undefined,
+      bloccante: true,
+    },
     {
       chiave: 'categorie',
       testo: 'Tutti i movimenti hanno una categoria',
@@ -162,7 +211,16 @@ export async function analizzaRendiconto(db: Db, esercizioId: number): Promise<A
       bloccante: false,
     },
   ];
-  return { corrente, precedente: prec, ammissibilita, checklist, bloccato: nc > 0 };
+  const bloccato = nc > 0 || ni > 0;
+  return {
+    corrente,
+    precedente: prec,
+    ammissibilita,
+    checklist,
+    bloccato,
+    stato: corrente.esercizio.stato === 'chiuso' && !bloccato ? 'definitivo' : 'provvisorio',
+    incoerenti,
+  };
 }
 
 /**

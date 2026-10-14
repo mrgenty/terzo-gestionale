@@ -230,6 +230,11 @@ CREATE TABLE registro (
 );
 `,
   },
+  {
+    versione: 2,
+    descrizione: "Primo esercizio dell'ente (per la verifica delle soglie)",
+    sql: `ALTER TABLE esercizi ADD COLUMN primoEsercizio INTEGER NOT NULL DEFAULT 0;`,
+  },
 ];
 
 export const VERSIONE_SCHEMA = MIGRAZIONI[MIGRAZIONI.length - 1].versione;
@@ -251,9 +256,15 @@ export async function applicaMigrazioni(db: Db, migrazioni: Migrazione[] = MIGRA
   const applicate: number[] = [];
   for (const m of migrazioni) {
     if (m.versione <= attuale) continue;
-    await db.script(
-      `BEGIN;\n${m.sql}\nINSERT INTO meta(chiave, valore) VALUES ('versioneSchema', '${m.versione}') ON CONFLICT(chiave) DO UPDATE SET valore = excluded.valore;\nINSERT OR IGNORE INTO meta(chiave, valore) VALUES ('appId', '${APP_ID}');\nCOMMIT;`,
-    );
+    // schema e numero di versione nella stessa transazione: o tutto o niente
+    await db.batch([
+      { sql: m.sql },
+      {
+        sql: "INSERT INTO meta(chiave, valore) VALUES ('versioneSchema', ?) ON CONFLICT(chiave) DO UPDATE SET valore = excluded.valore",
+        params: [String(m.versione)],
+      },
+      { sql: "INSERT OR IGNORE INTO meta(chiave, valore) VALUES ('appId', ?)", params: [APP_ID] },
+    ]);
     applicate.push(m.versione);
   }
   return applicate;

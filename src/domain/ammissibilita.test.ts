@@ -124,7 +124,7 @@ describe('entrate di riferimento', () => {
   const precedente = { nome: '2025', entrate: 100 };
   const corrente = { nome: '2026', entrate: 200 };
   it("usa l'esercizio precedente se disponibile", () => {
-    expect(scegliEntrateRiferimento({ precedente, dichiarate: 50, corrente })).toEqual({
+    expect(scegliEntrateRiferimento({ precedente, dichiarate: 50, corrente })).toMatchObject({
       valore: 100,
       fonte: 'precedente',
       esercizio: '2025',
@@ -144,6 +144,78 @@ describe('entrate di riferimento', () => {
       fonte: 'corrente',
       esercizio: '2026',
     });
-    expect(e.avvisi.join(' ')).toMatch(/Non ci sono dati dell'esercizio precedente/);
+    expect(e.avvisi.join(' ')).toMatch(/Dato mancante/);
+  });
+});
+
+describe('dati dell’esercizio precedente incompleti o mancanti', () => {
+  const es2026 = dateEsercizio('01-01', 2026);
+  it('un archivio precedente parziale e aperto non prevale sulle entrate dichiarate', () => {
+    // app adottata a novembre 2025: in archivio solo due mesi (8.000 €), ma l'anno intero era 90.000 €
+    const e = scegliEntrateRiferimento({
+      precedente: {
+        nome: '2025',
+        entrate: 8_000_00,
+        chiuso: false,
+        dataInizio: '2025-01-01',
+        primoMovimento: '2025-11-03',
+      },
+      dichiarate: 90_000_00,
+      corrente: { nome: '2026', entrate: 40_000_00 },
+    });
+    expect(e).toMatchObject({ valore: 90_000_00, fonte: 'dichiarate' });
+    expect(valutaAmmissibilita(associazione, es2026, e).consigliato).toBe('D');
+  });
+  it('archivio precedente aperto senza dichiarazione: valore provvisorio con avviso', () => {
+    const e = scegliEntrateRiferimento({
+      precedente: {
+        nome: '2025',
+        entrate: 8_000_00,
+        chiuso: false,
+        dataInizio: '2025-01-01',
+        primoMovimento: '2025-11-03',
+      },
+      dichiarate: null,
+      corrente: null,
+    });
+    expect(e.affidabilita).toBe('provvisoria');
+    const esito = valutaAmmissibilita(associazione, es2026, e);
+    expect(esito.avvisi.join(' ')).toMatch(/non è ancora chiuso/);
+    expect(esito.avvisi.join(' ')).toMatch(/primo movimento registrato è del 03\/11\/2025/);
+  });
+  it('esercizio precedente chiuso: dato certo', () => {
+    const e = scegliEntrateRiferimento({
+      precedente: {
+        nome: '2025',
+        entrate: 30_000_00,
+        chiuso: true,
+        dataInizio: '2025-01-01',
+        primoMovimento: '2025-01-05',
+      },
+      dichiarate: null,
+      corrente: null,
+    });
+    expect(e).toMatchObject({ fonte: 'precedente', affidabilita: 'certa' });
+    expect(valutaAmmissibilita(associazione, es2026, e).avvisi).toEqual([]);
+  });
+  it('nessun dato precedente: la valutazione non è affidabile e lo dice', () => {
+    const e = scegliEntrateRiferimento({
+      precedente: null,
+      dichiarate: null,
+      corrente: { nome: '2026', entrate: 5_000_00 },
+    });
+    expect(e.affidabilita).toBe('mancante');
+    const esito = valutaAmmissibilita(associazione, es2026, e);
+    expect(esito.avvisi.join(' ')).toMatch(/Indica le entrate dell'esercizio precedente/);
+  });
+  it('primo esercizio dell’ente: si usano le entrate dell’esercizio stesso, come stima', () => {
+    const e = scegliEntrateRiferimento({
+      precedente: null,
+      dichiarate: null,
+      corrente: { nome: '2026', entrate: 5_000_00 },
+      primoEsercizio: true,
+    });
+    expect(e).toMatchObject({ fonte: 'corrente', affidabilita: 'stimata' });
+    expect(valutaAmmissibilita(associazione, es2026, e).avvisi.join(' ')).toMatch(/primo esercizio/i);
   });
 });

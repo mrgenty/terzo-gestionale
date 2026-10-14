@@ -3,6 +3,7 @@
 import type { DocumentoRendiconto, Riga } from '@/domain/rendiconto/documento';
 import { formatImporto } from '@/domain/money';
 import { cn } from '@/ui/cn';
+import { NOTA_PROVVISORIO } from '@/lib/pdf/documenti';
 
 function Etichetta({ r, onVoce }: { r: Riga | null; onVoce: (r: Riga) => void }) {
   if (!r) return <td className="border px-2 py-1" />;
@@ -79,6 +80,14 @@ export function AnteprimaRendiconto({
       data-testid="anteprima-rendiconto"
     >
       {intestazione}
+      {doc.stato === 'provvisorio' && (
+        <div
+          className="mb-3 rounded-md border border-avviso/40 bg-avviso-soft px-3 py-2 text-sm font-medium"
+          role="note"
+        >
+          PROVVISORIO – {NOTA_PROVVISORIO}
+        </div>
+      )}
       {doc.modello === 'E' && <div className="text-right text-xs text-muted-foreground">ALLEGATO</div>}
       <div className="mt-2 font-bold underline">{doc.intestazione}</div>
       <div className="mt-2 text-center text-base font-bold">{doc.titolo}</div>

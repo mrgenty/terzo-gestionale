@@ -67,6 +67,8 @@ export function useDati<T>(
       .current(db)
       .then((dati) => attivo && setStato({ dati, caricamento: false, errore: null }))
       .catch((errore: Error) => {
+        // richieste arrivate mentre il database veniva chiuso (cambio ente, ripristino): si ignorano
+        if (errore?.name === 'DatabaseChiusoError') return;
         console.error(errore);
         if (attivo) setStato((s) => ({ ...s, caricamento: false, errore }));
       });

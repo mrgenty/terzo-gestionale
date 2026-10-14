@@ -4,7 +4,7 @@
  * quadratura con la prima nota, chiusura, backup/ripristino, import.
  */
 import { SqlJsDb } from './sqljs';
-import { applicaMigrazioni, VERSIONE_SCHEMA, versioneCorrente } from './migrazioni';
+import { applicaMigrazioni, MIGRAZIONI, VERSIONE_SCHEMA, versioneCorrente } from './migrazioni';
 import { caricaDemo, creaEnte } from './repo/setup';
 import { analizzaRendiconto, calcolaEsercizio, chiudiEsercizio } from './repo/rendiconti';
 import {
@@ -57,9 +57,22 @@ describe('migrazioni', () => {
   it("portano un database vuoto all'ultima versione e sono idempotenti", async () => {
     const db = await SqlJsDb.crea();
     expect(await versioneCorrente(db)).toBe(0);
-    expect(await applicaMigrazioni(db)).toEqual([1]);
+    expect(await applicaMigrazioni(db)).toEqual(MIGRAZIONI.map((m) => m.versione));
     expect(await versioneCorrente(db)).toBe(VERSIONE_SCHEMA);
     expect(await applicaMigrazioni(db)).toEqual([]);
+  });
+  it('aggiornano un archivio della versione 1 conservando i dati', async () => {
+    const db = await SqlJsDb.crea();
+    await applicaMigrazioni(db, MIGRAZIONI.slice(0, 1));
+    await db.execute(
+      "INSERT INTO esercizi (nome, dataInizio, dataFine, stato) VALUES ('2025', '2025-01-01', '2025-12-31', 'chiuso')",
+    );
+    await db.execute("INSERT INTO conti (nome, tipo) VALUES ('Cassa', 'cassa')");
+    const applicate = await applicaMigrazioni(db);
+    expect(applicate).toEqual(MIGRAZIONI.slice(1).map((m) => m.versione));
+    const [es] = await elencoEsercizi(db);
+    expect(es).toMatchObject({ nome: '2025', stato: 'chiuso', primoEsercizio: false });
+    expect(await elencoConti(db)).toHaveLength(1);
   });
   it('rifiutano un database creato da una versione più recente', async () => {
     const db = await SqlJsDb.crea();

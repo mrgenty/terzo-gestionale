@@ -105,6 +105,9 @@ export function Home() {
   const nonCat = analisi.corrente.aggregazione.nonCategorizzati.length;
   const prossime = prossimeScadenze(scad, oggi, 3);
   const consigliato = analisi.ammissibilita.consigliato;
+  const datoIncerto = !['certa', 'dichiarata'].includes(
+    analisi.ammissibilita.entrate.affidabilita ?? 'mancante',
+  );
 
   // mesi dell'esercizio, anche senza movimenti
   const serie: { mese: string; entrate: number; uscite: number }[] = [];
@@ -191,6 +194,7 @@ export function Home() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">
+            {datoIncerto && <>Stima da confermare: </>}
             {consigliato === 'E' ? (
               <>
                 Il tuo ente può usare il <Termine id="modelloE">Modello E</Termine>, il rendiconto più

@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs';
 import Papa from 'papaparse';
 import type { DocumentoRendiconto, Riga } from '@/domain/rendiconto/documento';
 import { formatData } from '@/domain/date';
+import { NOTA_PROVVISORIO } from './pdf/documenti';
 
 const FORMATO_EURO = '#,##0.00;[Red]-#,##0.00';
 
@@ -90,6 +91,8 @@ export async function esportaRendiconto(
     `Esercizio ${intestazione.esercizio}${intestazione.precedente ? ` (confronto con ${intestazione.precedente})` : ''}`,
   );
   r++;
+  if (doc.stato === 'provvisorio')
+    testo(`PROVVISORIO – ${NOTA_PROVVISORIO}`, { bold: true, color: { argb: 'FF9A3412' } });
   testo(doc.intestazione, { bold: true, underline: true, size: 12 });
   testo(doc.titolo, { bold: true, size: 13 });
   testo(doc.sottotitolo, { italic: true });

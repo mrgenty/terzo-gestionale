@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permessi della finestra principale",
+  "description": "Permessi della finestra principale. Il filesystem è limitato alla cartella dati dell'app e a Documenti; le altre cartelle (backup su disco esterno, file da importare o allegare, file salvati) diventano accessibili solo dopo che l'utente le sceglie in un dialogo, e vengono ricordate dal plugin persisted-scope.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -12,14 +12,8 @@
     "sql:allow-load",
     "sql:allow-close",
     "sql:allow-select",
-    "dialog:default",
     "dialog:allow-open",
     "dialog:allow-save",
-    "dialog:allow-message",
-    "dialog:allow-ask",
-    "opener:default",
-    "opener:allow-open-path",
-    "fs:default",
     "fs:allow-read-file",
     "fs:allow-write-file",
     "fs:allow-read-text-file",
@@ -27,17 +21,20 @@
     "fs:allow-read-dir",
     "fs:allow-mkdir",
     "fs:allow-remove",
-    "fs:allow-copy-file",
     "fs:allow-exists",
     "fs:allow-stat",
-    "fs:allow-rename",
     {
       "identifier": "fs:scope",
-      "allow": [{ "path": "$APPCONFIG" }, { "path": "$APPCONFIG/**" }, { "path": "$HOME/**" }, { "path": "**" }]
+      "allow": [
+        { "path": "$APPCONFIG" },
+        { "path": "$APPCONFIG/**" },
+        { "path": "$DOCUMENT/Terzo Gestionale - Backup" },
+        { "path": "$DOCUMENT/Terzo Gestionale - Backup/**" }
+      ]
     },
     {
       "identifier": "opener:allow-open-path",
-      "allow": [{ "path": "$APPCONFIG/**" }, { "path": "$HOME/**" }, { "path": "**" }]
+      "allow": [{ "path": "$APPCONFIG/**" }, { "path": "$DOCUMENT/**" }]
     }
   ]
 }

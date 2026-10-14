@@ -3,6 +3,7 @@
 import { dateEsercizio, esercizioPerData, nomeEsercizio, assicuraModificabile } from '@/domain/esercizi';
 import { NORMATIVA_PREDEFINITA, type ParametriNormativi } from '@/domain/config/normativa';
 import { PIANO_DEI_CONTI_PREDEFINITO } from '@/domain/config/pianoDeiConti';
+import { VOCI_D_PER_CODICE } from '@/domain/config/modelloD';
 import type { DataISO } from '@/domain/date';
 import type { Categoria, Conto, Ente, Esercizio } from '@/domain/types';
 import type { Db } from '../db';
@@ -55,7 +56,7 @@ export async function parametriNormativi(db: Db): Promise<ParametriNormativi> {
 
 // ---------- esercizi
 
-const mappaEsercizio = (r: Record<string, unknown>) => r as unknown as Esercizio;
+const mappaEsercizio = (r: Record<string, unknown>) => conBooleani<Esercizio>(r, ['primoEsercizio']);
 
 export async function elencoEsercizi(db: Db): Promise<Esercizio[]> {
   return (await db.select<Record<string, unknown>>('SELECT * FROM esercizi ORDER BY dataInizio')).map(
@@ -107,7 +108,7 @@ export async function esercizioModificabile(db: Db, data: DataISO): Promise<Eser
 export async function aggiornaEsercizio(
   db: Db,
   id: number,
-  valori: Partial<Pick<Esercizio, 'modello' | 'entratePrecedentiDichiarate'>>,
+  valori: Partial<Pick<Esercizio, 'modello' | 'entratePrecedentiDichiarate' | 'primoEsercizio'>>,
 ) {
   await aggiorna(db, 'esercizi', id, valori);
   notificaModifica('esercizi');
@@ -205,6 +206,10 @@ export async function installaPianoPredefinito(db: Db) {
 }
 
 export async function creaCategoria(db: Db, c: Omit<Categoria, 'id' | 'ordine' | 'attiva' | 'ruolo'>) {
+  const voce = VOCI_D_PER_CODICE.get(c.voceD);
+  if (!voce || (voce.lato === 'entrate') !== (c.tipo === 'entrata')) {
+    throw new ErroreUtente('Scegli una voce del rendiconto coerente con il tipo della categoria.');
+  }
   const ordine = (
     await db.select<{ n: number }>('SELECT COALESCE(MAX(ordine), 0) + 1 AS n FROM categorie')
   )[0].n;
@@ -215,18 +220,33 @@ export async function creaCategoria(db: Db, c: Omit<Categoria, 'id' | 'ordine' |
 
 export async function aggiornaCategoria(db: Db, id: number, valori: Partial<Omit<Categoria, 'id'>>) {
   if (valori.voceD !== undefined || valori.tipo !== undefined) {
-    // cambiare mappatura cambia i rendiconti: vietato se la categoria è usata in esercizi chiusi
-    const r = await db.select<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM movimenti m JOIN esercizi e ON e.id = m.esercizioId WHERE m.categoriaId = ? AND e.stato = 'chiuso'",
-      [id],
-    );
     const attuale = (
       await db.select<{ voceD: string; tipo: string }>('SELECT voceD, tipo FROM categorie WHERE id = ?', [id])
     )[0];
-    const cambia =
-      (valori.voceD !== undefined && valori.voceD !== attuale?.voceD) ||
-      (valori.tipo !== undefined && valori.tipo !== attuale?.tipo);
-    if (r[0].n > 0 && cambia) {
+    if (!attuale) throw new ErroreUtente('Categoria inesistente.');
+    const tipo = valori.tipo ?? attuale.tipo;
+    const voce = VOCI_D_PER_CODICE.get(valori.voceD ?? attuale.voceD);
+    if (!voce) throw new ErroreUtente('Voce del rendiconto inesistente.');
+    if ((voce.lato === 'entrate') !== (tipo === 'entrata')) {
+      throw new ErroreUtente(
+        `La voce scelta è tra le ${voce.lato}: non è adatta a una categoria di ${tipo}.`,
+      );
+    }
+    const uso = (
+      await db.select<{ tutti: number; chiusi: number }>(
+        `SELECT COUNT(*) AS tutti, COALESCE(SUM(CASE WHEN e.stato = 'chiuso' THEN 1 ELSE 0 END), 0) AS chiusi
+           FROM movimenti m JOIN esercizi e ON e.id = m.esercizioId WHERE m.categoriaId = ?`,
+        [id],
+      )
+    )[0];
+    // un'uscita non può diventare un'entrata (o viceversa): i movimenti già registrati cambierebbero di segno
+    if (valori.tipo !== undefined && valori.tipo !== attuale.tipo && uso.tutti > 0) {
+      throw new ErroreUtente(
+        `Questa categoria è usata da ${uso.tutti} movimenti: non puoi trasformarla da ${attuale.tipo} a ${valori.tipo}. Crea una nuova categoria.`,
+      );
+    }
+    // cambiare voce cambierebbe rendiconti già approvati
+    if (valori.voceD !== undefined && valori.voceD !== attuale.voceD && uso.chiusi > 0) {
       throw new ErroreUtente(
         'Questa categoria è usata in esercizi chiusi: cambiarne la voce modificherebbe rendiconti già approvati. Crea una nuova categoria.',
       );

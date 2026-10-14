@@ -71,6 +71,8 @@ export interface Esercizio {
   modello: ModelloRendiconto | null;
   /** Entrate dell'esercizio precedente, se l'ente non le ha in archivio (per le soglie). */
   entratePrecedentiDichiarate: Centesimi | null;
+  /** Primo esercizio di vita dell'ente: non esiste un esercizio precedente. */
+  primoEsercizio: boolean;
 }
 
 export type TipoConto = 'cassa' | 'banca' | 'posta' | 'altro';

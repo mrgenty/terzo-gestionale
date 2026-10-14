@@ -57,7 +57,7 @@ import {
   TabsTrigger,
   Termine,
 } from '@/ui/misc';
-import { Campo, ImportoInput, Input, Interruttore, Select } from '@/ui/form';
+import { Campo, ImportoInput, Input, Interruttore, Select, Switch } from '@/ui/form';
 import { Conferma } from '@/ui/overlay';
 import { cn } from '@/ui/cn';
 import { esegui, useApp, useDati } from '@/app/stato';
@@ -538,6 +538,16 @@ function SchedaEsercizi() {
             )}
             {e.modello && <Badge tono="primario">Modello {e.modello}</Badge>}
             <label className="ml-auto flex items-center gap-2 text-sm">
+              <Switch
+                checked={e.primoEsercizio}
+                onCheckedChange={(v) =>
+                  void esegui(() => aggiornaEsercizio(db, e.id, { primoEsercizio: v }).then(() => true))
+                }
+                aria-label={`${e.nome}: primo esercizio dell'ente`}
+              />
+              <span className="text-muted-foreground">Primo esercizio dell'ente</span>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
               <span className="text-muted-foreground">Entrate esercizio precedente (se non in archivio)</span>
               <Input
                 className="h-9 w-32 text-right tabular"

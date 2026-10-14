@@ -59,6 +59,14 @@ import { pdfRendiconto } from '@/lib/pdf/documenti';
 import { esportaRendiconto } from '@/lib/excel';
 import { AnteprimaRendiconto } from './componenti/AnteprimaRendiconto';
 
+const ETICHETTE_AFFIDABILITA = {
+  certa: 'Dato certo (esercizio chiuso)',
+  dichiarata: 'Dato dichiarato da te',
+  provvisoria: 'Dato provvisorio',
+  stimata: 'Stima (primo esercizio)',
+  mancante: 'Dato mancante',
+} as const;
+
 export function Rendiconti() {
   const { db, esercizi, esercizio: esCorrente, ente, setEsercizioId } = useApp();
   const [params, setParams] = useSearchParams();
@@ -83,10 +91,12 @@ export function Rendiconti() {
   if (!dati) return <SkeletonPagina />;
   const { analisi, testi } = dati;
   const modello = esercizio.modello ?? (analisi.ammissibilita.consigliato === 'D' ? 'D' : 'E');
-  const doc =
-    modello === 'D'
+  const doc = {
+    ...(modello === 'D'
       ? documentoModelloD(analisi.corrente.colonna, analisi.precedente?.colonna ?? null)
-      : documentoModelloE(analisi.corrente.colonna, analisi.precedente?.colonna ?? null);
+      : documentoModelloE(analisi.corrente.colonna, analisi.precedente?.colonna ?? null)),
+    stato: analisi.stato,
+  };
   const avviso = avvisoScelta(analisi.ammissibilita, modello);
   const prec = analisi.precedente?.esercizio ?? null;
 
@@ -133,7 +143,17 @@ export function Rendiconti() {
     <div>
       <PageHeader
         titolo={<Termine id="rendiconto">Rendiconto per cassa</Termine>}
-        descrizione={`Esercizio ${esercizio.nome}${prec ? `, con confronto ${prec.nome}` : ''}`}
+        descrizione={
+          <span className="flex flex-wrap items-center gap-2">
+            Esercizio {esercizio.nome}
+            {prec ? `, con confronto ${prec.nome}` : ''}
+            {analisi.stato === 'definitivo' ? (
+              <Badge tono="entrata">Definitivo</Badge>
+            ) : (
+              <Badge tono="avviso">Provvisorio</Badge>
+            )}
+          </span>
+        }
         azioni={
           <>
             <Button variant="outline" onClick={() => void esportaXlsx()} disabled={analisi.bloccato}>
@@ -318,6 +338,17 @@ function ProceduraGuidata({
             <dt className="text-muted-foreground">Entrate di riferimento</dt>
             <dd className="text-lg font-semibold tabular">{formatEuro(a.entrate.valore ?? 0)}</dd>
             <dd className="text-xs text-muted-foreground">{fonte}</dd>
+            <dd className="mt-1">
+              <Badge
+                tono={
+                  a.entrate.affidabilita === 'certa' || a.entrate.affidabilita === 'dichiarata'
+                    ? 'entrata'
+                    : 'avviso'
+                }
+              >
+                {ETICHETTE_AFFIDABILITA[a.entrate.affidabilita ?? 'mancante']}
+              </Badge>
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">

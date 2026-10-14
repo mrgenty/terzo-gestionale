@@ -102,7 +102,7 @@ export function creaPiattaformaDesktop(): Piattaforma {
       return { nome: nomeDaPercorso(p), bytes: await readFile(p) };
     },
     async scegliCartella() {
-      const p = await open({ directory: true, multiple: false });
+      const p = await open({ directory: true, multiple: false, recursive: true });
       return typeof p === 'string' ? p : null;
     },
     async cartellaBackupPredefinita() {

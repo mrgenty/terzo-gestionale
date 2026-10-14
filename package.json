@@ -1,7 +1,7 @@
 {
   "name": "terzo-gestionale",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Gestionale desktop gratuito e open source per Enti del Terzo Settore italiani",
   "license": "EUPL-1.2",
   "type": "module",

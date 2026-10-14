@@ -41,14 +41,22 @@ Il manuale per l'utente è in [docs/MANUALE.md](docs/MANUALE.md).
 | Verbali | assemblea e consiglio, modelli precompilati, numerazione progressiva, PDF |
 | Scadenze | approvazione bilancio, deposito RUNTS, 5 per mille, polizze, cariche sociali, scadenze personali |
 | Privacy | consensi con storico, informativa PDF, export dei dati in PDF/JSON, anonimizzazione nel rispetto dei libri obbligatori |
-| Backup | automatici all'apertura e alla chiusura (ultimi 30), manuali, ripristino con verifica di integrità, password facoltativa |
-| Import | soci e movimenti da Excel/CSV con abbinamento guidato delle colonne e segnalazione degli errori |
+| Backup | automatici all'apertura e alla chiusura (ultimi 30), manuali, copie cifrate con password (AES-256-GCM), ripristino con verifica di integrità |
+| Import | soci e movimenti da Excel/CSV con abbinamento guidato delle colonne, segnalazione degli errori e dei duplicati |
+| Eventi | stato, responsabile, attività con scadenze, preventivo e consuntivo, movimenti e documenti collegati, turni, raccolta fondi collegata |
+| Raccolte fondi | occasionali e abituali, beni in natura, relazione guidata, rendiconto della singola raccolta occasionale (Allegato 1 al DM 9/6/2022) in PDF ed Excel |
+| 5 per mille | attivabile: annualità, spese per voce, accantonamento, Mod. A e Mod. B (D.D. 488/2021), relazione, elenco giustificativi, scadenze; regole per importi da 20.000 € |
+| Turni volontari | calendario, disponibilità, assegnazioni, presenze, ore per volontario in Excel |
+| Budget | preventivo annuale per categoria, confronto con il consuntivo dalla prima nota, scostamenti e indicatori |
+| Documenti | archivio nel file dell'ente (incluso nei backup), ricerca, tipi, scadenze, collegamenti a movimenti, persone, eventi, raccolte, 5 per mille |
+| Chiusura esercizio | verifica guidata con anomalie bloccanti e avvisi prima della chiusura |
 
 Altre comodità: palette comandi **Ctrl+K**, pulsante **+ Nuovo**, «Annulla» per 5 secondi al posto dei popup di
 conferma, tema chiaro/scuro/automatico, zoom con **Ctrl +/−**, tabelle con ricerca, filtri ed export Excel.
 
 Esempi generati con l'ente demo: [docs/esempi/](docs/esempi/) (Modello D ed E in PDF e XLSX, libro soci,
-registro volontari, ricevuta).
+registro volontari, ricevuta, rendiconto di una raccolta fondi occasionale, Mod. A e Mod. B del 5 per mille).
+Le modifiche di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
 ## Sviluppo
 
@@ -76,14 +84,15 @@ src/
     config/        normativa.ts (soglie e date), modelloD.ts, modelloE.ts, pianoDeiConti.ts, modelliVerbali.ts
     rendiconto/    calcolo.ts (Mod. D e aggregazione Mod. E), documento.ts (impaginazione comune)
     ammissibilita.ts, quadratura.ts, esercizi.ts, soci.ts, volontari.ts, scadenze.ts, privacy.ts,
-    importazione.ts, ricevute.ts, numerazione.ts, backup.ts, money.ts, date.ts, demo.ts
+    importazione.ts, ricevute.ts, numerazione.ts, backup.ts, money.ts, date.ts, demo.ts,
+    eventi.ts, raccolte.ts, cinquePerMille.ts, attribuzioni.ts, budget.ts, turni.ts
   data/            interfaccia Db, adapter tauri-plugin-sql e sql.js, migrazioni, repository
   platform/        servizi del sistema (desktop Tauri / browser IndexedDB)
-  lib/             PDF (pdfmake), Excel (ExcelJS), password
+  lib/             PDF (pdfmake), Excel (ExcelJS), password, cifratura dei backup
   ui/              componenti (shadcn/ui personalizzati), tabella, glossario dei termini
   app/             avvio, layout, palette, pannelli laterali
   pages/           una pagina per modulo
-src-tauri/         shell nativa Tauri 2
+src-tauri/         shell nativa Tauri 2 (comando esegui_transazione per le transazioni)
 e2e/               test Playwright e screenshot
 docs/              normativa, decisioni, manuale, screenshot, esempi
 ```
@@ -102,6 +111,14 @@ Testi scaricati in [docs/normativa/](docs/normativa/), con estratto e confronto 
 - Circolare Ministero del Lavoro n. 6 del 17 aprile 2026 – lavoro.gov.it;
 - Circolare n. 6 del 9 agosto 2024 e Nota n. 10358 del 14 luglio 2022 – lavoro.gov.it.
 
+Per 5 per mille e raccolte fondi (estratto in [ESTRATTO-5x1000-raccolte.md](docs/normativa/ESTRATTO-5x1000-raccolte.md)):
+
+- D.Lgs. 111/2017, artt. 3 e 8; DPCM 23 luglio 2020 (G.U. n. 231 del 17/09/2020), artt. 16 e 17;
+- Ministero del Lavoro: D.D. 488 del 22/09/2021 (Mod. A e B), D.D. 396 del 13/12/2022 (piattaforma da 20.000 €),
+  Linee guida 2021 e 2022, format dell'elenco dei giustificativi, manuale della piattaforma (2/3/2026);
+- D.Lgs. 117/2017, artt. 7, 48, 79, 86, 87 e 104; DM 9 giugno 2022 (G.U. n. 170 del 22/07/2022), Allegato 1;
+- Agenzia delle Entrate, circolare 1/E del 19/02/2026.
+
 Le diciture dei Modelli D ed E sono state verificate riga per riga anche sul rendering grafico dei PDF ufficiali.
 
 ## Parti DA VERIFICARE
@@ -115,12 +132,23 @@ Le diciture dei Modelli D ed E sono state verificate riga per riga anche sul ren
 - **Deposito RUNTS per esercizi non solari** e **termine di approvazione** (4 mesi, configurabile): da verificare
   con lo statuto.
 - Le note ministeriali del 2026 diverse dalla Circ. 6/2026 sono state valutate solo dal titolo.
+- **5 per mille sotto i 20.000 €**: la pubblicazione sul sito non è proposta come scadenza (il Ministero la
+  limita ai contributi da 20.000 €, la legge non pone soglie). Le scadenze partono dalla data di percezione
+  indicata dall'utente: le fonti parlano di «ricezione», «percezione» o «accredito» senza definirle.
+- **Rendiconto della singola raccolta occasionale per ETS commerciali e imprese sociali**: l'art. 87 c. 6 lo
+  richiede ai non commerciali, le Linee guida a tutti; il programma lo prepara per ogni raccolta occasionale.
+- **«Occasionale» e «abituale»**: nessuna fonte consultata dà una definizione numerica; la scelta è dell'ente.
+- Elenco completo dei punti aperti: sezione «DA VERIFICARE» dell'[estratto](docs/normativa/ESTRATTO-5x1000-raccolte.md).
 
 ## Limiti noti
 
 - Non genera i Modelli A, B, C (bilancio per competenza), il bilancio sociale, la fatturazione elettronica.
+- 5 per mille da 20.000 €: il rendiconto si compila sulla piattaforma ministeriale; il programma prepara i dati,
+  non trasmette nulla.
+- I documenti archiviati hanno un limite di 10 MB ciascuno; restano nel file dell'ente, che quindi cresce.
 - Nessuna sincronizzazione cloud né uso contemporaneo da più computer.
-- La password dell'ente blocca l'apertura dal programma ma **non cifra il file** (vedi DECISIONI T-04).
+- La password dell'ente blocca l'apertura dal programma ma **non cifra il file** (vedi DECISIONI T-04): per le copie
+  da portare fuori usa i backup cifrati.
 - I PDF usano il font Roboto incluso in pdfmake; l'interfaccia usa Inter.
 - Installatori macOS e Linux: la configurazione è pronta, ma vanno compilati sui rispettivi sistemi (testato solo
   Windows).

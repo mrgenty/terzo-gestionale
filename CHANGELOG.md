@@ -1,0 +1,72 @@
+# Registro delle modifiche
+
+Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
+[versionamento semantico](https://semver.org/lang/it/).
+
+## [0.2.0] – non ancora rilasciata
+
+Seconda fase: audit dell'affidabilità e moduli di gestione. Lo schema del database passa dalla versione 1 alla 3:
+gli archivi esistenti vengono aggiornati automaticamente all'apertura, senza perdita di dati (backup automatico
+prima dell'apertura, migrazioni transazionali).
+
+### Corretto
+
+- **Transazioni sull'app desktop.** Con `tauri-plugin-sql`, `BEGIN` / `COMMIT` / `ROLLBACK` potevano finire su
+  connessioni diverse del pool: un errore a metà di un'operazione composta poteva lasciare dati parziali.
+  Ora le operazioni composte passano da un comando nativo (`esegui_transazione`) che usa una sola transazione
+  sqlx con rollback automatico. Verificato nell'eseguibile Windows (rollback, tipi interi, chiavi esterne).
+- **Migrazioni atomiche.** La modifica dello schema e l'aggiornamento della versione avvengono nella stessa
+  transazione: una migrazione fallita non lascia l'archivio a metà.
+- **Soglie del rendiconto senza esercizio precedente chiuso.** Un esercizio precedente aperto e parziale
+  prevaleva sul dato dichiarato dall'utente. Ora l'ordine è: esercizio precedente chiuso, valore dichiarato,
+  esercizio precedente aperto (provvisorio), primo esercizio dell'ente (stima); l'affidabilità del dato è
+  mostrata accanto al modello consigliato.
+- **Categorie usate.** Cambiare il tipo (entrata/uscita) di una categoria già usata invertiva in silenzio il
+  segno dei movimenti nel rendiconto: ora è impedito. Voce e tipo devono essere coerenti.
+- **Import ripetuto.** Reimportare lo stesso file duplicava i movimenti: ora i duplicati sono riconosciuti e
+  esclusi per impostazione predefinita.
+- **Permessi del file system.** L'app poteva leggere e scrivere in tutta la home dell'utente: ora solo nella
+  cartella dati dell'app, nella cartella dei backup e nei file scelti esplicitamente dall'utente.
+
+### Aggiunto
+
+- **Rendiconto provvisorio / definitivo**: finché l'esercizio è aperto, anteprima, PDF ed Excel riportano
+  «PROVVISORIO». Controllo dei movimenti incoerenti (categoria del tipo opposto, data fuori esercizio).
+- **Backup cifrati** (AES-256-GCM, chiave da password con PBKDF2-SHA256, 310.000 iterazioni), da portare fuori
+  dal computer; ripristino con verifica.
+- **Eventi**: date, luogo, responsabile, stato, attività con scadenze, preventivo per categoria e consuntivo,
+  movimenti attribuiti, documenti, turni e raccolta fondi collegata.
+- **Raccolte fondi** occasionali e abituali: movimenti attribuiti alle voci dello schema ministeriale, beni
+  raccolti in natura, relazione illustrativa guidata, **rendiconto della singola raccolta occasionale** secondo
+  l'Allegato 1 al DM 9 giugno 2022, in PDF ed Excel; controllo di coerenza con la sezione C del rendiconto.
+- **5 per mille** (sezione attivabile nelle Impostazioni): annualità collegata all'incasso, spese attribuite per
+  voce, accantonamento, **Mod. A** e **Mod. B** (D.D. 488/2021) in PDF, relazione, elenco dei giustificativi in PDF
+  ed Excel, scadenze calcolate dalla data di percezione, regole diverse sopra i 20.000 € (piattaforma
+  ministeriale, D.D. 396/2022).
+- **Turni dei volontari**: calendario mensile o per evento, disponibilità, assegnazioni, presenze e ore svolte,
+  blocco delle sovrapposizioni, ore per volontario esportabili in Excel.
+- **Budget**: preventivo annuale per categoria (anche a partire dal consuntivo dell'anno prima), confronto con il
+  consuntivo calcolato dalla prima nota, scostamenti, indicatori di gestione.
+- **Archivio documenti**: file salvati nel database (quindi inclusi nei backup), impronta SHA-256 contro i
+  duplicati e le alterazioni, tipo, numero, data, scadenza, collegamenti a movimenti, persone e fornitori,
+  volontari, eventi, raccolte e 5 per mille.
+- **Chiusura guidata dell'esercizio**: controlli su registrazioni, quadrature, quote, giustificativi, raccolte
+  occasionali, 5 per mille e rendiconto, divisi tra anomalie bloccanti e avvisi; la chiusura è possibile solo
+  senza anomalie bloccanti.
+- **Attribuzioni**: un movimento resta registrato una volta sola in prima nota e può essere attribuito, anche in
+  parte, a eventi, raccolte e 5 per mille; il programma impedisce di attribuire più dell'importo e blocca le
+  modifiche al movimento che renderebbero incoerenti le attribuzioni.
+- Scadenzario: adempimenti del 5 per mille, scadenze dei documenti e delle attività degli eventi.
+- Impostazioni → Moduli: attivazione del 5 per mille e dati del rappresentante legale.
+- Test: 141 test unitari e di integrazione (Vitest), 9 test end-to-end (Playwright) più gli screenshot.
+
+### Modificato
+
+- La chiusura dell'esercizio si fa dalla nuova pagina **Chiusura esercizio** (prima era nella scheda
+  «Pronto per l'approvazione» dei Rendiconti).
+- Gli allegati dei movimenti vanno nell'archivio documenti; gli allegati già presenti restano leggibili.
+
+## [0.1.0]
+
+Prima versione: prima nota, piano dei conti, rendiconti Modello D ed E, libro soci, quote, volontari, donazioni
+e ricevute, verbali, scadenze, privacy, backup, import da Excel, app desktop Tauri per Windows.

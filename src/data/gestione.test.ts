@@ -262,3 +262,25 @@ describe('budget, turni, documenti', () => {
     expect((await usciteSenzaGiustificativo(db, e26.id)).some((m) => m.id === id)).toBe(true);
   });
 });
+
+describe('chiusura guidata', () => {
+  it('distingue anomalie bloccanti e avvisi, e impedisce la chiusura finché ci sono bloccanti', async () => {
+    const { controlliChiusura, chiudiEsercizioVerificato } = await import('./repo/controlli');
+    const [e25, e26] = await elencoEsercizi(db);
+    const c25 = await controlliChiusura(db, e25.id, OGGI);
+    expect(c25.bloccanti).toBe(0);
+    expect(c25.esercizioChiuso).toBe(true);
+    const c26 = await controlliChiusura(db, e26.id, OGGI);
+    const bloccanti = c26.sezioni.flatMap((s) => s.controlli).filter((c) => c.gravita === 'bloccante');
+    expect(bloccanti.map((c) => c.chiave)).toEqual(['categorie', 'quadratura']);
+    expect(c26.sezioni.map((s) => s.chiave)).toContain('cinquepermille');
+    const avvisi = c26.sezioni
+      .flatMap((s) => s.controlli)
+      .filter((c) => c.gravita === 'avviso')
+      .map((c) => c.chiave);
+    expect(avvisi).toEqual(expect.arrayContaining(['morosi', 'giustificativi', 'estratti-mancanti']));
+    await expect(chiudiEsercizioVerificato(db, e26.id, { oggi: '2027-01-10' })).rejects.toThrow(
+      /anomalie bloccanti/,
+    );
+  });
+});

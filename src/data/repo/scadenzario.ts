@@ -6,6 +6,8 @@ import type { Scadenza } from '@/domain/types';
 import type { Db } from '../db';
 import { elencoEsercizi, leggiImpostazione } from './ente';
 import { elencoScadenzeUtente, scadenzeCompletate } from './registri';
+import { elencoCinquePerMille } from './gestione';
+import { adempimenti5x1000 } from '@/domain/cinquePerMille';
 
 export type VoceScadenzario =
   | (Scadenza & { automatica: false })
@@ -17,8 +19,9 @@ export async function scadenzario(db: Db): Promise<VoceScadenzario[]> {
     elencoScadenzeUtente(db),
     scadenzeCompletate(db),
     leggiImpostazione<DataISO | null>(db, 'scadenzaCariche', null),
+    // incassi del 5 per mille non ancora gestiti come annualità (quelle gestite hanno scadenze proprie)
     db.select<{ data: string; importo: number }>(
-      "SELECT m.data, m.importo FROM movimenti m JOIN categorie c ON c.id = m.categoriaId WHERE c.voceD = 'EA5' AND m.tipo = 'entrata'",
+      "SELECT m.data, m.importo FROM movimenti m JOIN categorie c ON c.id = m.categoriaId WHERE c.voceD = 'EA5' AND m.tipo = 'entrata' AND NOT EXISTS (SELECT 1 FROM cinquePerMille p WHERE p.movimentoId = m.id)",
     ),
     db.select<{ data: string; compagnia: string | null }>(
       "SELECT DISTINCT assicurazioneScadenza AS data, assicurazioneCompagnia AS compagnia FROM volontari WHERE assicurazioneScadenza IS NOT NULL AND (dataFine IS NULL OR dataFine >= date('now'))",
@@ -36,8 +39,54 @@ export async function scadenzario(db: Db): Promise<VoceScadenzario[]> {
     quote,
     mesiApprovazione: mesi,
   });
+  const [annualita, documenti, attivita] = await Promise.all([
+    elencoCinquePerMille(db),
+    db.select<{ id: number; titolo: string; scadenza: string; classe: string }>(
+      'SELECT id, titolo, scadenza, classe FROM documenti WHERE scadenza IS NOT NULL',
+    ),
+    db.select<{ id: number; titolo: string; scadenza: string; fatta: number; evento: string }>(
+      "SELECT a.id, a.titolo, a.scadenza, a.fatta, e.nome AS evento FROM eventiAttivita a JOIN eventi e ON e.id = a.eventoId WHERE a.scadenza IS NOT NULL AND e.stato <> 'annullato'",
+    ),
+  ]);
+  const altre: ScadenzaCalcolata[] = [
+    ...annualita.flatMap((a) =>
+      adempimenti5x1000(a).map((x) => ({
+        chiave: x.chiave,
+        titolo: x.titolo,
+        descrizione: x.descrizione,
+        data: x.data,
+        ricorrenza: 'nessuna' as const,
+        categoria: 'fiscale' as const,
+        automatica: true as const,
+        fattoDaDati: x.fatto,
+      })),
+    ),
+    ...documenti.map((d) => ({
+      chiave: `documento-${d.id}-${d.scadenza}`,
+      titolo: `Scadenza: ${d.titolo}`,
+      descrizione: 'Documento in archivio con data di scadenza (rinnovo o sostituzione).',
+      data: d.scadenza,
+      ricorrenza: 'nessuna' as const,
+      categoria: (d.classe === 'polizza' ? 'assicurazione' : 'altro') as 'assicurazione' | 'altro',
+      automatica: true as const,
+    })),
+    ...attivita.map((x) => ({
+      chiave: `attivita-${x.id}`,
+      titolo: `${x.evento}: ${x.titolo}`,
+      descrizione: "Attività organizzativa dell'evento.",
+      data: x.scadenza,
+      ricorrenza: 'nessuna' as const,
+      categoria: 'altro' as const,
+      automatica: true as const,
+      fattoDaDati: !!x.fatta,
+    })),
+  ];
   return [
     ...auto.map((a) => ({ ...a, completata: completate.has(a.chiave) })),
+    ...altre.map(({ fattoDaDati, ...a }: ScadenzaCalcolata & { fattoDaDati?: boolean }) => ({
+      ...a,
+      completata: !!fattoDaDati || completate.has(a.chiave),
+    })),
     ...utente.map((u) => ({ ...u, automatica: false as const })),
   ].sort((a, b) => a.data.localeCompare(b.data));
 }

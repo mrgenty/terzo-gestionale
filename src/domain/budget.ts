@@ -45,6 +45,8 @@ export function confrontaBudget(
   categorie: readonly { id: number; nome: string; tipo: TipoCategoria; voceD: string }[],
   preventivo: readonly RigaPreventivo[],
   consuntivo: readonly RigaConsuntivo[],
+  /** Categorie da mostrare anche se ancora senza importi (appena aggiunte al preventivo). */
+  sempre: readonly number[] = [],
 ): ConfrontoBudget {
   const prev = new Map<number, Centesimi>();
   for (const p of preventivo) prev.set(p.categoriaId, (prev.get(p.categoriaId) ?? 0) + p.importo);
@@ -54,7 +56,7 @@ export function confrontaBudget(
   for (const c of categorie) {
     const p = prev.get(c.id) ?? 0;
     const k = cons.get(c.id) ?? 0;
-    if (!p && !k) continue;
+    if (!p && !k && !sempre.includes(c.id)) continue;
     const realizzazione = p ? Math.round((k / p) * 1000) / 10 : null;
     const critica =
       p > 0 && (c.tipo === 'uscita' ? k > p * (1 + SOGLIA_SCOSTAMENTO) : k < p * (1 - SOGLIA_SCOSTAMENTO));

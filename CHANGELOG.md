@@ -6,8 +6,10 @@ Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le 
 ## [0.2.0] – non ancora rilasciata
 
 Seconda fase: audit dell'affidabilità e moduli di gestione. Lo schema del database passa dalla versione 1 alla 3:
-gli archivi esistenti vengono aggiornati automaticamente all'apertura, senza perdita di dati (backup automatico
-prima dell'apertura, migrazioni transazionali).
+gli archivi esistenti vengono aggiornati automaticamente all'apertura, senza perdita di dati: prima
+dell'aggiornamento il programma salva una copia verificata dell'archivio («Prima dell'aggiornamento del
+programma», esclusa dalla rotazione) e, se la copia non riesce, non tocca l'archivio; le migrazioni sono
+transazionali.
 
 ### Corretto
 
@@ -30,6 +32,8 @@ prima dell'apertura, migrazioni transazionali).
 
 ### Aggiunto
 
+- **Backup prima dell'aggiornamento dello schema** (problema trovato nella verifica nativa: il backup di apertura
+  veniva fatto dopo la migrazione, quindi non esisteva una copia della versione precedente).
 - **Rendiconto provvisorio / definitivo**: finché l'esercizio è aperto, anteprima, PDF ed Excel riportano
   «PROVVISORIO». Controllo dei movimenti incoerenti (categoria del tipo opposto, data fuori esercizio).
 - **Backup cifrati** (AES-256-GCM, chiave da password con PBKDF2-SHA256, 310.000 iterazioni), da portare fuori

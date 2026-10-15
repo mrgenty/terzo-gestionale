@@ -5,7 +5,7 @@ import { HashRouter } from 'react-router-dom';
 import { Toaster, toast } from 'sonner';
 import { piattaforma, type VoceEnte } from '@/platform';
 import type { Db } from '@/data/db';
-import { applicaMigrazioni } from '@/data/migrazioni';
+import { applicaMigrazioni, VERSIONE_SCHEMA, versioneCorrente } from '@/data/migrazioni';
 import { elencoEsercizi, leggiEnte, leggiImpostazione } from '@/data/repo/ente';
 import { caricaDemo } from '@/data/repo/setup';
 import { iscriviModifiche } from '@/data/repo/comune';
@@ -26,6 +26,25 @@ type Fase =
   | { tipo: 'password'; voce: VoceEnte; db: Db; hash: HashPassword }
   | { tipo: 'primoAvvio'; voce: VoceEnte; db: Db }
   | { tipo: 'pronto'; voce: VoceEnte; db: Db; ente: Ente; esercizi: Esercizio[] };
+
+/**
+ * Prima di aggiornare lo schema di un archivio esistente ne salva una copia verificata, che la
+ * rotazione dei backup automatici non elimina. Se la copia non riesce l'archivio non viene toccato.
+ */
+async function backupPrimaDiAggiornare(db: Db, voce: VoceEnte) {
+  const versione = await versioneCorrente(db);
+  if (versione === 0 || versione >= VERSIONE_SCHEMA) return;
+  const ente = await leggiEnte(db);
+  if (!ente) return;
+  try {
+    await eseguiBackup(db, voce, ente.denominazione, 'prima-aggiornamento');
+  } catch (e) {
+    await db.close();
+    throw new Error(
+      `prima di aggiornare l'archivio alla nuova versione serve una copia di sicurezza, che non è riuscita (${messaggioErrore(e)}). Controlla la cartella dei backup e riprova.`,
+    );
+  }
+}
 
 export function App() {
   return (
@@ -88,6 +107,7 @@ function Avvio() {
       setFase({ tipo: 'caricamento', messaggio: `Apertura di ${voce.denominazione}…` });
       try {
         const db = await piattaforma.apriDb(voce);
+        await backupPrimaDiAggiornare(db, voce);
         await applicaMigrazioni(db);
         const hash = await leggiImpostazione<HashPassword | null>(db, 'password', null);
         if (hash) {
@@ -207,6 +227,7 @@ function Avvio() {
       }}
       onRiapri={async () => {
         const db = await piattaforma.apriDb(fase.voce);
+        await backupPrimaDiAggiornare(db, fase.voce);
         await applicaMigrazioni(db);
         await completa(fase.voce, db);
       }}

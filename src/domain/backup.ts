@@ -6,7 +6,7 @@ export const ESTENSIONE_BACKUP = '.tgbak.sqlite';
 /** Identificativo scritto nella tabella `meta` di ogni database dell'app. */
 export const APP_ID = 'terzo-gestionale';
 
-export type MotivoBackup = 'apertura' | 'chiusura' | 'manuale' | 'prima-ripristino';
+export type MotivoBackup = 'apertura' | 'chiusura' | 'manuale' | 'prima-ripristino' | 'prima-aggiornamento';
 
 function slug(s: string): string {
   return (
@@ -28,7 +28,7 @@ export function nomeFileBackup(nomeEnte: string, quando: Date, motivo: MotivoBac
 }
 
 const RE_BACKUP =
-  /^(.+)_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_(apertura|chiusura|manuale|prima-ripristino)\.tgbak\.sqlite$/;
+  /^(.+)_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_(apertura|chiusura|manuale|prima-ripristino|prima-aggiornamento)\.tgbak\.sqlite$/;
 
 export function analizzaNomeBackup(
   nome: string,

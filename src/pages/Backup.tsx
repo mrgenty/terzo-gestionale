@@ -32,6 +32,7 @@ const MOTIVI: Record<string, string> = {
   chiusura: 'Chiusura',
   manuale: 'Manuale',
   'prima-ripristino': 'Prima di un ripristino',
+  'prima-aggiornamento': "Prima dell'aggiornamento del programma",
 };
 
 export function Backup() {

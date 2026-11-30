@@ -2,7 +2,7 @@
 /**
  * Contributo del 5 per mille agli enti del Terzo settore (D.Lgs. 111/2017; DPCM 23 luglio 2020;
  * Ministero del Lavoro D.D. 488/2021 – Mod. A e Mod. B – e D.D. 396/2022 – piattaforma per importi
- * ≥ 20.000 €). Testi e citazioni in docs/normativa/ESTRATTO-5x1000-raccolte.md.
+ * ≥ 20.000 €).
  */
 
 /** Sotto questa soglia: Mod. A/B da redigere e conservare; da questa soglia in su: piattaforma ministeriale. */

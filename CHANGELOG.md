@@ -3,7 +3,10 @@
 Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
 [versionamento semantico](https://semver.org/lang/it/).
 
-## [0.2.0] – non ancora rilasciata
+## [0.2.0] – 2026-12-01 (alpha)
+
+Prima versione pubblica, distribuita come **alpha** dalla pagina Releases di GitHub con installatori per
+Windows, macOS e Linux.
 
 Seconda fase: audit dell'affidabilità e moduli di gestione. Lo schema del database passa dalla versione 1 alla 3:
 gli archivi esistenti vengono aggiornati automaticamente all'apertura, senza perdita di dati: prima

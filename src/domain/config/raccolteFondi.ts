@@ -2,7 +2,7 @@
 /**
  * Raccolte fondi (art. 7 CTS; DM Lavoro 9/6/2022 "Linee guida sulla raccolta fondi", G.U. n. 170 del 22/07/2022).
  * Schema ufficiale del rendiconto della singola raccolta occasionale: Allegato 1 alle Linee guida
- * (art. 87 c. 6 e art. 79 c. 4 lett. a) CTS). Testi in docs/normativa/ESTRATTO-5x1000-raccolte.md.
+ * (art. 87 c. 6 e art. 79 c. 4 lett. a) CTS).
  */
 
 export const TITOLO_RENDICONTO_RACCOLTA =

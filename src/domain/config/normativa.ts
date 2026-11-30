@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 /**
  * Parametri normativi. Qui e solo qui stanno soglie, date e scelte interpretative,
- * perché la normativa del Terzo settore cambia spesso. Le fonti sono in
- * docs/normativa/ESTRATTO.md e le scelte interpretative in docs/DECISIONI.md.
+ * perché la normativa del Terzo settore cambia spesso. Fonti e punti da verificare
+ * sono elencati nel README.
  */
 
 export type EsercizioRiferimentoSoglia = 'precedente' | 'corrente';
@@ -17,7 +17,7 @@ export interface ParametriNormativi {
   /**
    * Esercizio le cui entrate si usano per verificare le soglie.
    * DM 5/3/2020 All. 1 e Circ. 6/2024: "esercizio precedente". Per il Mod. E le fonti
-   * non lo ripetono espressamente (vedi DECISIONI.md, D-03).
+   * non lo ripetono espressamente: per coerenza si usa l'esercizio precedente.
    */
   esercizioRiferimentoSoglia: EsercizioRiferimentoSoglia;
   /**
@@ -28,7 +28,7 @@ export interface ParametriNormativi {
   /**
    * Enti CON personalità giuridica sotto 60.000 € in esercizi successivi alla decorrenza
    * del Mod. E: la Circ. 6/2026 consente il Mod. D solo per l'esercizio già chiuso al
-   * 21/03/2026. Per prudenza (DECISIONI.md, D-04) di default NON lo consideriamo ammesso.
+   * 21/03/2026. Per prudenza di default NON lo consideriamo ammesso.
    */
   consentiModelloDPerPersonalitaGiuridicaSottoSogliaE: boolean;
 }

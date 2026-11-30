@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 /**
  * Quali modelli di rendiconto può usare l'ente per un esercizio.
- * Regole e parametri in config/normativa.ts; interpretazioni in docs/DECISIONI.md.
+ * Regole, parametri e scelte interpretative in config/normativa.ts.
  */
 import { NORMATIVA_PREDEFINITA, type ParametriNormativi } from './config/normativa';
 import { aggiungiGiorni, formatData } from './date';
@@ -62,7 +62,7 @@ export function entrateRilevanti(
 }
 
 /**
- * Sceglie le entrate da confrontare con le soglie (vedi DECISIONI.md D-03 e D-16):
+ * Sceglie le entrate da confrontare con le soglie:
  * 1. esercizio precedente CHIUSO in archivio → dato certo;
  * 2. entrate dichiarate dall'utente → prevalgono su un archivio precedente non chiuso (che può essere parziale);
  * 3. esercizio precedente aperto in archivio → dato provvisorio;

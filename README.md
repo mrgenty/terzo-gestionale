@@ -7,15 +7,21 @@ restano sul tuo computer.
 
 ![Home](docs/screenshot/chiaro/02-home.png)
 
+> **Versione alpha.** Questa è la prima versione pubblica: è usabile, ma può contenere errori e cambiare anche
+> in modo importante. Fai backup frequenti e segnala i problemi nelle
+> [issue](https://github.com/mrgenty/terzo-gestionale/issues).
+>
 > **Avvertenza.** Il software non sostituisce la consulenza di un professionista. Verifica sempre rendiconti e
 > documenti prima di approvarli, depositarli o consegnarli.
 
 ## Installazione (utenti)
 
-1. Scarica l'installatore per il tuo sistema:
-   - **Windows**: `Terzo Gestionale_0.1.0_x64-setup.exe` (consigliato) oppure `Terzo Gestionale_0.1.0_x64_it-IT.msi`;
-   - **macOS**: `.dmg`; **Linux**: `.AppImage` o `.deb` (da compilare sul rispettivo sistema, vedi sotto).
+1. Scarica l'installatore dalla pagina [Releases](https://github.com/mrgenty/terzo-gestionale/releases):
+   - **Windows**: `Terzo.Gestionale_<versione>_x64-setup.exe` (consigliato) oppure il file `.msi`;
+   - **macOS**: `.dmg`; **Linux**: `.AppImage` o `.deb`.
 2. Avvia l'installatore e segui i passaggi. Su Windows serve WebView2, già presente su Windows 10/11 aggiornati.
+   Gli installatori non sono ancora firmati: Windows SmartScreen può mostrare un avviso («Ulteriori
+   informazioni» → «Esegui comunque») e su macOS va aperto con clic destro → «Apri».
 3. Apri **Terzo Gestionale**: scegli «Configura la tua associazione» (4 passi, meno di 3 minuti) oppure «Prova con
    dati di esempio» per fare pratica con l'«Associazione Demo APS».
 
@@ -28,28 +34,28 @@ Il manuale per l'utente è in [docs/MANUALE.md](docs/MANUALE.md).
 
 ## Funzionalità
 
-| Modulo | Cosa fa |
-|---|---|
-| Ente e impostazioni | anagrafica, logo, personalità giuridica, RUNTS, inizio esercizio, conti (cassa, banca, posta) con saldi iniziali, più enti nello stesso programma |
-| Libro soci | tessera progressiva, domanda, delibera di ammissione, cessazione e causa, storico quote, stampa PDF del libro |
-| Volontari | registro dei volontari non occasionali, assicurazione, avvisi per chi non è coperto, stampa PDF |
-| Quote | quota per esercizio, pagamenti che generano l'entrata in prima nota, morosi, lettere di sollecito PDF |
-| Prima nota | entrate, uscite e giroconti in un pannello laterale, suggerimento della categoria, allegati, saldi in tempo reale, chiusura esercizio con riporto saldi e blocco modifiche |
-| Piano dei conti | categorie con icona mappate su una voce del Mod. D (modificabili), piano predefinito per APS/ODV |
-| Rendiconti | procedura guidata sui modelli ammessi, Modello D ed E con confronto anno precedente, anteprima con voci cliccabili, PDF ed Excel, quadratura, figurativi, checklist |
-| Donazioni | erogazioni in denaro e beni, ricevuta numerata per anno (art. 83 CTS), registro delle ricevute |
-| Verbali | assemblea e consiglio, modelli precompilati, numerazione progressiva, PDF |
-| Scadenze | approvazione bilancio, deposito RUNTS, 5 per mille, polizze, cariche sociali, scadenze personali |
-| Privacy | consensi con storico, informativa PDF, export dei dati in PDF/JSON, anonimizzazione nel rispetto dei libri obbligatori |
-| Backup | automatici all'apertura e alla chiusura (ultimi 30), manuali, copie cifrate con password (AES-256-GCM), ripristino con verifica di integrità |
-| Import | soci e movimenti da Excel/CSV con abbinamento guidato delle colonne, segnalazione degli errori e dei duplicati |
-| Eventi | stato, responsabile, attività con scadenze, preventivo e consuntivo, movimenti e documenti collegati, turni, raccolta fondi collegata |
-| Raccolte fondi | occasionali e abituali, beni in natura, relazione guidata, rendiconto della singola raccolta occasionale (Allegato 1 al DM 9/6/2022) in PDF ed Excel |
-| 5 per mille | attivabile: annualità, spese per voce, accantonamento, Mod. A e Mod. B (D.D. 488/2021), relazione, elenco giustificativi, scadenze; regole per importi da 20.000 € |
-| Turni volontari | calendario, disponibilità, assegnazioni, presenze, ore per volontario in Excel |
-| Budget | preventivo annuale per categoria, confronto con il consuntivo dalla prima nota, scostamenti e indicatori |
-| Documenti | archivio nel file dell'ente (incluso nei backup), ricerca, tipi, scadenze, collegamenti a movimenti, persone, eventi, raccolte, 5 per mille |
-| Chiusura esercizio | verifica guidata con anomalie bloccanti e avvisi prima della chiusura |
+| Modulo              | Cosa fa                                                                                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ente e impostazioni | anagrafica, logo, personalità giuridica, RUNTS, inizio esercizio, conti (cassa, banca, posta) con saldi iniziali, più enti nello stesso programma                          |
+| Libro soci          | tessera progressiva, domanda, delibera di ammissione, cessazione e causa, storico quote, stampa PDF del libro                                                              |
+| Volontari           | registro dei volontari non occasionali, assicurazione, avvisi per chi non è coperto, stampa PDF                                                                            |
+| Quote               | quota per esercizio, pagamenti che generano l'entrata in prima nota, morosi, lettere di sollecito PDF                                                                      |
+| Prima nota          | entrate, uscite e giroconti in un pannello laterale, suggerimento della categoria, allegati, saldi in tempo reale, chiusura esercizio con riporto saldi e blocco modifiche |
+| Piano dei conti     | categorie con icona mappate su una voce del Mod. D (modificabili), piano predefinito per APS/ODV                                                                           |
+| Rendiconti          | procedura guidata sui modelli ammessi, Modello D ed E con confronto anno precedente, anteprima con voci cliccabili, PDF ed Excel, quadratura, figurativi, checklist        |
+| Donazioni           | erogazioni in denaro e beni, ricevuta numerata per anno (art. 83 CTS), registro delle ricevute                                                                             |
+| Verbali             | assemblea e consiglio, modelli precompilati, numerazione progressiva, PDF                                                                                                  |
+| Scadenze            | approvazione bilancio, deposito RUNTS, 5 per mille, polizze, cariche sociali, scadenze personali                                                                           |
+| Privacy             | consensi con storico, informativa PDF, export dei dati in PDF/JSON, anonimizzazione nel rispetto dei libri obbligatori                                                     |
+| Backup              | automatici all'apertura e alla chiusura (ultimi 30), manuali, copie cifrate con password (AES-256-GCM), ripristino con verifica di integrità                               |
+| Import              | soci e movimenti da Excel/CSV con abbinamento guidato delle colonne, segnalazione degli errori e dei duplicati                                                             |
+| Eventi              | stato, responsabile, attività con scadenze, preventivo e consuntivo, movimenti e documenti collegati, turni, raccolta fondi collegata                                      |
+| Raccolte fondi      | occasionali e abituali, beni in natura, relazione guidata, rendiconto della singola raccolta occasionale (Allegato 1 al DM 9/6/2022) in PDF ed Excel                       |
+| 5 per mille         | attivabile: annualità, spese per voce, accantonamento, Mod. A e Mod. B (D.D. 488/2021), relazione, elenco giustificativi, scadenze; regole per importi da 20.000 €         |
+| Turni volontari     | calendario, disponibilità, assegnazioni, presenze, ore per volontario in Excel                                                                                             |
+| Budget              | preventivo annuale per categoria, confronto con il consuntivo dalla prima nota, scostamenti e indicatori                                                                   |
+| Documenti           | archivio nel file dell'ente (incluso nei backup), ricerca, tipi, scadenze, collegamenti a movimenti, persone, eventi, raccolte, 5 per mille                                |
+| Chiusura esercizio  | verifica guidata con anomalie bloccanti e avvisi prima della chiusura                                                                                                      |
 
 Altre comodità: palette comandi **Ctrl+K**, pulsante **+ Nuovo**, «Annulla» per 5 secondi al posto dei popup di
 conferma, tema chiaro/scuro/automatico, zoom con **Ctrl +/−**, tabelle con ricerca, filtri ed export Excel.
@@ -94,16 +100,21 @@ src/
   pages/           una pagina per modulo
 src-tauri/         shell nativa Tauri 2 (comando esegui_transazione per le transazioni)
 e2e/               test Playwright e screenshot
-docs/              normativa, decisioni, manuale, screenshot, esempi
+docs/              manuale, screenshot, esempi
 ```
 
-Architettura, schema del database e mappature dei modelli: [PLAN.md](PLAN.md). Scelte interpretative e tecniche:
-[docs/DECISIONI.md](docs/DECISIONI.md).
+### Architettura in breve
+
+- **Un file SQLite per ente**, aperto con `tauri-plugin-sql`; nel browser (sviluppo e test) lo stesso codice usa
+  `sql.js` in memoria. I repository in `src/data/repo` dipendono solo dall'interfaccia `Db`.
+- **Importi in centesimi interi** e **date ISO** (`aaaa-mm-gg`), senza fusi orari.
+- **Operazioni atomiche**: le operazioni composte passano dal comando nativo `esegui_transazione` (una sola
+  transazione sqlx con rollback automatico); le migrazioni dello schema sono transazionali e precedute da una
+  copia verificata dell'archivio.
+- **La normativa è un dato**: soglie, date e scelte interpretative stanno in `src/domain/config/normativa.ts`;
+  gli schemi dei Modelli D ed E in `src/domain/config/`. Cambiano senza toccare interfaccia e prima nota.
 
 ## Fonti normative (consultate il 14/10/2026)
-
-Testi scaricati in [docs/normativa/](docs/normativa/), con estratto e confronto in
-[ESTRATTO.md](docs/normativa/ESTRATTO.md):
 
 - D.Lgs. 117/2017 (Codice del Terzo settore), art. 13, testo vigente – normattiva.it;
 - DM Ministero del Lavoro 5 marzo 2020, G.U. n. 102 del 18/04/2020, Allegato 1 (Modelli A, B, C, D) – gazzettaufficiale.it e lavoro.gov.it;
@@ -111,7 +122,7 @@ Testi scaricati in [docs/normativa/](docs/normativa/), con estratto e confronto 
 - Circolare Ministero del Lavoro n. 6 del 17 aprile 2026 – lavoro.gov.it;
 - Circolare n. 6 del 9 agosto 2024 e Nota n. 10358 del 14 luglio 2022 – lavoro.gov.it.
 
-Per 5 per mille e raccolte fondi (estratto in [ESTRATTO-5x1000-raccolte.md](docs/normativa/ESTRATTO-5x1000-raccolte.md)):
+Per 5 per mille e raccolte fondi:
 
 - D.Lgs. 111/2017, artt. 3 e 8; DPCM 23 luglio 2020 (G.U. n. 231 del 17/09/2020), artt. 16 e 17;
 - Ministero del Lavoro: D.D. 488 del 22/09/2021 (Mod. A e B), D.D. 396 del 13/12/2022 (piattaforma da 20.000 €),
@@ -138,7 +149,8 @@ Le diciture dei Modelli D ed E sono state verificate riga per riga anche sul ren
 - **Rendiconto della singola raccolta occasionale per ETS commerciali e imprese sociali**: l'art. 87 c. 6 lo
   richiede ai non commerciali, le Linee guida a tutti; il programma lo prepara per ogni raccolta occasionale.
 - **«Occasionale» e «abituale»**: nessuna fonte consultata dà una definizione numerica; la scelta è dell'ente.
-- Elenco completo dei punti aperti: sezione «DA VERIFICARE» dell'[estratto](docs/normativa/ESTRATTO-5x1000-raccolte.md).
+
+Se conosci la risposta a uno di questi punti, con la fonte, apri una [issue](https://github.com/mrgenty/terzo-gestionale/issues).
 
 ## Limiti noti
 
@@ -147,11 +159,23 @@ Le diciture dei Modelli D ed E sono state verificate riga per riga anche sul ren
   non trasmette nulla.
 - I documenti archiviati hanno un limite di 10 MB ciascuno; restano nel file dell'ente, che quindi cresce.
 - Nessuna sincronizzazione cloud né uso contemporaneo da più computer.
-- La password dell'ente blocca l'apertura dal programma ma **non cifra il file** (vedi DECISIONI T-04): per le copie
+- La password dell'ente blocca l'apertura dal programma ma **non cifra il file**: per le copie
   da portare fuori usa i backup cifrati.
 - I PDF usano il font Roboto incluso in pdfmake; l'interfaccia usa Inter.
-- Installatori macOS e Linux: la configurazione è pronta, ma vanno compilati sui rispettivi sistemi (testato solo
-  Windows).
+- Installatori macOS e Linux: compilati automaticamente, ma finora l'app è stata provata a fondo solo su Windows.
+- Installatori non firmati (vedi «Installazione»).
+
+## Roadmap
+
+- Modelli A, B e C (bilancio per competenza) e bilancio sociale.
+- Aggiornamenti automatici dell'app.
+- Funzioni cloud **facoltative** e cifrate end-to-end (backup remoti, uso da più computer), in valutazione:
+  l'uso offline resterà sempre possibile e gratuito.
+
+## Contribuire
+
+Segnalazioni, correzioni normative e pull request sono benvenute: vedi [CONTRIBUTING.md](CONTRIBUTING.md).
+Per le vulnerabilità di sicurezza segui [SECURITY.md](SECURITY.md).
 
 ## Licenza
 

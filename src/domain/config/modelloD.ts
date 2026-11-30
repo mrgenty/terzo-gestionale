@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 /**
  * Schema del Mod. D – Rendiconto per cassa (DM 5/3/2020, Allegato 1, G.U. n. 102/2020 pagg. 13-14).
- * Diciture verificate riga per riga sul PDF ufficiale (docs/normativa/). In caso di differenze vale il PDF.
+ * Diciture verificate riga per riga sul PDF ufficiale. In caso di differenze vale il PDF.
  *
  * Ogni voce ha un codice stabile usato dalle mappature delle categorie (tabella `categorie.voce_d`).
  */

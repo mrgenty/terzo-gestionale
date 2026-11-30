@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 /**
- * Password di apertura dell'ente (blocco all'apertura, NON cifratura del file: vedi DECISIONI.md T-04).
+ * Password di apertura dell'ente (blocco all'apertura, NON cifratura del file: per le copie da portare fuori servono i backup cifrati).
  * Hash PBKDF2-SHA256 con sale casuale tramite Web Crypto.
  */
 export interface HashPassword {

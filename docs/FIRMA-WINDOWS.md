@@ -24,7 +24,12 @@ dell'app e i due installatori (MSI e NSIS) con [Azure Artifact Signing](https://
    assegnata dall'utente).
 3. Aggiungi all'identità una **credenziale federata** per GitHub Actions:
    - emittente: `https://token.actions.githubusercontent.com`
-   - soggetto: `repo:mrgenty/terzo-gestionale:environment:release`
+   - soggetto: `repo:mrgenty@51083221/terzo-gestionale@1419518012:environment:release`
+
+     Il repository usa il formato del soggetto con gli ID immutabili di proprietario e repository
+     (`use_immutable_subject`). Per vedere il prefisso corretto:
+     `gh api repos/mrgenty/terzo-gestionale/actions/oidc/customization/sub` (campo `sub_claim_prefix`).
+     Con il formato classico `repo:mrgenty/terzo-gestionale:…` il login fallisce con `AADSTS700213`.
    - destinatari: `api://AzureADTokenExchange`
 4. Assegna all'identità il ruolo **Artifact Signing Certificate Profile Signer** sul profilo di certificato
    (solo quello: non serve alcun ruolo sulla sottoscrizione).

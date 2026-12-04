@@ -20,8 +20,16 @@ import {
 } from '@tauri-apps/plugin-fs';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { TauriDb } from '@/data/tauri';
-import { ESTENSIONE_BACKUP } from '@/domain/backup';
-import type { FileLetto, InfoBackup, Piattaforma, VoceEnte } from './tipi';
+import { ErroreUtente } from '@/data/repo/comune';
+import { DIMENSIONE_MASSIMA_BACKUP, ESTENSIONE_BACKUP } from '@/domain/backup';
+import { nomeFileSicuro, riferimentoAllegatoValido, verificaDocumento } from '@/domain/fileSicuri';
+import {
+  erroreFileTroppoGrande,
+  type FileLetto,
+  type InfoBackup,
+  type Piattaforma,
+  type VoceEnte,
+} from './tipi';
 
 async function cartellaEnti() {
   const dir = await join(await appConfigDir(), 'enti');
@@ -99,7 +107,13 @@ export function creaPiattaformaDesktop(): Piattaforma {
         filters: filtro ? [{ name: filtro.nome, extensions: filtro.estensioni }] : undefined,
       });
       if (!p || Array.isArray(p)) return null;
-      return { nome: nomeDaPercorso(p), bytes: await readFile(p) };
+      const nome = nomeDaPercorso(p);
+      // dimensione controllata prima di leggere il file in memoria
+      if (filtro?.maxByte != null) {
+        const { size } = await stat(p);
+        if (size > filtro.maxByte) throw erroreFileTroppoGrande(nome, size, filtro.maxByte);
+      }
+      return { nome, bytes: await readFile(p) };
     },
     async scegliCartella() {
       const p = await open({ directory: true, multiple: false, recursive: true });
@@ -141,7 +155,12 @@ export function creaPiattaformaDesktop(): Piattaforma {
       }
       return out;
     },
-    leggiFileBackup: (p) => readFile(p),
+    async leggiFileBackup(p) {
+      const { size } = await stat(p);
+      if (size > DIMENSIONE_MASSIMA_BACKUP)
+        throw erroreFileTroppoGrande(nomeDaPercorso(p), size, DIMENSIONE_MASSIMA_BACKUP);
+      return readFile(p);
+    },
     async esportaBytes(db) {
       // copia temporanea coerente nella cartella dati, letta e subito eliminata
       const tmp = await join(await appConfigDir(), `esportazione-${Date.now()}.sqlite`);
@@ -164,13 +183,23 @@ export function creaPiattaformaDesktop(): Piattaforma {
       return rif;
     },
     async apriAllegato(voce, riferimento) {
-      await openPath(await join(await cartellaEnti(), `${voce.id}-allegati`, riferimento));
+      // il riferimento viene dal database (anche da un backup ripristinato): solo un nome di file
+      // semplice nella cartella allegati dell'ente, con un formato consentito e contenuto coerente
+      if (!riferimentoAllegatoValido(riferimento))
+        throw new ErroreUtente('Allegato non valido: il nome del file non è consentito.');
+      const percorso = await join(await cartellaEnti(), `${voce.id}-allegati`, riferimento);
+      const verifica = verificaDocumento(riferimento, await readFile(percorso));
+      if (!verifica.valido) throw new ErroreUtente(verifica.motivo);
+      await openPath(percorso);
     },
     async apriFileTemporaneo(nome, bytes) {
+      // controllo ripetuto qui, al confine con il sistema operativo: si apre solo un formato passivo
+      const verifica = verificaDocumento(nome, bytes);
+      if (!verifica.valido) throw new ErroreUtente(verifica.motivo);
       // copia temporanea nella cartella dati (sostituita a ogni apertura dello stesso nome)
       const dir = await join(await appConfigDir(), 'aperti');
       if (!(await exists(dir))) await mkdir(dir, { recursive: true });
-      const percorso = await join(dir, nome.replace(/[\\/:*?"<>|]/g, '_'));
+      const percorso = await join(dir, nomeFileSicuro(nome, verifica.estensione));
       await writeFile(percorso, bytes);
       await openPath(percorso);
     },

@@ -28,14 +28,14 @@ export async function cartellaBackup(db: Db): Promise<string> {
 export async function eseguiBackup(db: Db, voce: VoceEnte, denominazione: string, motivo: MotivoBackup) {
   const imp = await impostazioniBackup(db);
   const cartella = imp.cartella ?? (await piattaforma.cartellaBackupPredefinita());
-  const nome = nomeFileBackup(denominazione, new Date(), motivo);
+  const nome = nomeFileBackup(denominazione, voce.id, new Date(), motivo);
   const percorso = await piattaforma.scriviBackup(db, cartella, nome);
   const esito = await verificaBackup(await piattaforma.leggiFileBackup(percorso), piattaforma.wasmUrl);
   if (!esito.valido) throw new Error(`Il backup appena creato non è valido: ${esito.errori.join(' ')}`);
   const esistenti = await piattaforma.elencoBackup(cartella);
   for (const n of backupDaEliminare(
     esistenti.map((e) => e.nome),
-    denominazione,
+    voce.id,
   )) {
     const f = esistenti.find((e) => e.nome === n);
     if (f) await piattaforma.eliminaFileBackup(f.percorso).catch(() => undefined);
@@ -44,7 +44,6 @@ export async function eseguiBackup(db: Db, voce: VoceEnte, denominazione: string
     ...imp,
     ultimo: { quando: new Date().toISOString(), percorso, motivo },
   });
-  void voce;
   return percorso;
 }
 

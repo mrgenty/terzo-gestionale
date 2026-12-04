@@ -12,15 +12,17 @@ import {
   elencoDocumenti,
   scollegaDocumento,
   CLASSI_DOCUMENTO,
+  DIMENSIONE_MASSIMA_DOCUMENTO,
   type AmbitoDocumento,
 } from '@/data/repo/documenti';
 import { formatData } from '@/domain/date';
+import { ESTENSIONI_DOCUMENTO } from '@/domain/fileSicuri';
 import { piattaforma } from '@/platform';
 import { Button } from '@/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/overlay';
 import { esegui, messaggioErrore, useApp, useDati } from '../stato';
 
-const ESTENSIONI = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'doc', 'docx', 'xlsx', 'odt', 'ods', 'txt'];
+const ESTENSIONI = ESTENSIONI_DOCUMENTO;
 
 export async function apriDocumento(db: Parameters<typeof contenutoDocumento>[0], id: number) {
   try {
@@ -37,7 +39,13 @@ export async function caricaDocumento(
   collegamento: { ambito: AmbitoDocumento; riferimentoId: number } | null,
   classe = 'altro',
 ) {
-  const f = await piattaforma.apriFile({ nome: 'Documenti', estensioni: ESTENSIONI });
+  const f = await esegui(() =>
+    piattaforma.apriFile({
+      nome: 'Documenti',
+      estensioni: ESTENSIONI,
+      maxByte: DIMENSIONE_MASSIMA_DOCUMENTO,
+    }),
+  );
   if (!f) return null;
   const r = await esegui(() =>
     archiviaDocumento(db, {

@@ -316,6 +316,75 @@ describe('backup e ripristino', () => {
     expect(e.valido).toBe(false);
     expect(e.errori.join(' ')).toMatch(/non è stato creato da Terzo Gestionale|struttura attesa/);
   });
+
+  /** Backup demo modificato con le istruzioni indicate (come farebbe chi prepara un file ostile). */
+  async function backupAlterato(sql: string, params?: (string | number)[]) {
+    const db = await dbDemo();
+    await db.execute(sql, params);
+    return (await db.esporta())!;
+  }
+
+  it('rifiuta un backup con trigger, viste, colonne o vincoli non previsti', async () => {
+    for (const sql of [
+      'CREATE TRIGGER tr_ostile AFTER INSERT ON movimenti BEGIN DELETE FROM movimenti; END',
+      'CREATE VIEW v_ostile AS SELECT * FROM movimenti',
+      'ALTER TABLE movimenti ADD COLUMN extra TEXT',
+      'CREATE INDEX ix_ostile ON movimenti(descrizione)',
+      'CREATE TABLE ostile (a)',
+    ]) {
+      const e = await verificaBackup(await backupAlterato(sql));
+      expect(e.valido, sql).toBe(false);
+      expect(e.errori.join(' ')).toMatch(/struttura del database/);
+    }
+    // vincolo cambiato: trigger esistente sostituito con un altro corpo
+    const db = await dbDemo();
+    await db.script(
+      'DROP TRIGGER tr_movimenti_doc; CREATE TRIGGER tr_movimenti_doc AFTER DELETE ON movimenti BEGIN DELETE FROM ente; END;',
+    );
+    expect((await verificaBackup((await db.esporta())!)).errori.join(' ')).toMatch(/definizione diversa/);
+  });
+
+  it('rifiuta versioni dello schema non valide', async () => {
+    for (const v of ['2.5', '-1', 'abc', '0']) {
+      const e = await verificaBackup(
+        await backupAlterato("UPDATE meta SET valore = ? WHERE chiave = 'versioneSchema'", [v]),
+      );
+      expect(e.valido, v).toBe(false);
+    }
+  });
+
+  it('accetta un backup valido di una versione precedente dello schema', async () => {
+    const db = await SqlJsDb.crea();
+    await applicaMigrazioni(db, MIGRAZIONI.slice(0, 2));
+    await db.execute("INSERT INTO ente (id, denominazione) VALUES (1, 'Ente vecchio')");
+    expect(await verificaBackup((await db.esporta())!)).toMatchObject({ valido: true, versioneSchema: 2 });
+  });
+
+  it('rifiuta documenti con tipo non consentito o contenuto diverso dal dichiarato', async () => {
+    const inserisci = (nome: string, contenuto: string) =>
+      backupAlterato(
+        `INSERT INTO documenti (id, titolo, classe, nomeFile, mime, dimensione, sha256, contenuto)
+         VALUES (9999, 'x', 'altro', ?, 'application/pdf', 1, 'x', CAST(? AS BLOB))`,
+        [nome, contenuto],
+      );
+    for (const nome of ['fattura.exe', 'fattura.pdf.lnk', 'script.bat', 'collegamento.url', 'a.PDF.cmd']) {
+      const e = await verificaBackup(await inserisci(nome, '%PDF-1.4'));
+      expect(e.valido, nome).toBe(false);
+      expect(e.errori.join(' ')).toMatch(/non ammesso/);
+    }
+    const finto = await verificaBackup(await inserisci('fattura.pdf', 'MZ\u0090 eseguibile'));
+    expect(finto.errori.join(' ')).toMatch(/non corrisponde/);
+  });
+
+  it('rifiuta allegati dei movimenti con percorsi', async () => {
+    const e = await verificaBackup(
+      await backupAlterato('UPDATE movimenti SET allegato = ? WHERE id = (SELECT MIN(id) FROM movimenti)', [
+        '..\\..\\Windows\\System32\\calc.exe',
+      ]),
+    );
+    expect(e.valido).toBe(false);
+    expect(e.errori.join(' ')).toMatch(/allegati/);
+  });
 });
 
 describe('import da fogli di calcolo', () => {

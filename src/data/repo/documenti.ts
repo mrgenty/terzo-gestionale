@@ -5,6 +5,12 @@
  * persone (anche fornitori), volontari, eventi, raccolte fondi e annualità del 5 per mille.
  */
 import type { DataISO } from '@/domain/date';
+import {
+  estensioneConsentita,
+  FORMATI_DOCUMENTO,
+  nomeFileSicuro,
+  verificaDocumento,
+} from '@/domain/fileSicuri';
 import type { Db } from '../db';
 import { ErroreUtente, notificaModifica, prossimoId } from './comune';
 
@@ -50,23 +56,10 @@ export interface DocumentoConCollegamenti extends Documento {
   collegamenti: { ambito: AmbitoDocumento; riferimentoId: number }[];
 }
 
-const MIME: Record<string, string> = {
-  pdf: 'application/pdf',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  heic: 'image/heic',
-  doc: 'application/msword',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  odt: 'application/vnd.oasis.opendocument.text',
-  ods: 'application/vnd.oasis.opendocument.spreadsheet',
-  txt: 'text/plain',
+export const mimeDaNome = (nome: string) => {
+  const est = estensioneConsentita(nome);
+  return est ? FORMATI_DOCUMENTO[est].mime : 'application/octet-stream';
 };
-
-export const mimeDaNome = (nome: string) =>
-  MIME[nome.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
 
 const esadecimale = (b: Uint8Array) => {
   let s = '';
@@ -138,6 +131,8 @@ export async function archiviaDocumento(
       'Il file supera i 10 MB: riducilo (per esempio scansionando a risoluzione più bassa) e riprova.',
     );
   }
+  const verifica = verificaDocumento(d.nomeFile, d.bytes);
+  if (!verifica.valido) throw new ErroreUtente(verifica.motivo);
   const sha = await impronta(d.bytes);
   const gia = (
     await db.select<{ id: number }>('SELECT id FROM documenti WHERE sha256 = ? LIMIT 1', [sha])
@@ -157,7 +152,7 @@ export async function archiviaDocumento(
         d.scadenza ?? null,
         d.note ?? null,
         d.nomeFile,
-        mimeDaNome(d.nomeFile),
+        verifica.mime,
         d.bytes.length,
         sha,
         esadecimale(d.bytes),
@@ -188,9 +183,17 @@ export async function contenutoDocumento(
   if (!r) throw new ErroreUtente('Documento inesistente.');
   const bytes = daEsadecimale(r.hex);
   // verifica di integrità: il file letto deve avere la stessa impronta di quando è stato archiviato
-  if ((await impronta(bytes)) !== r.sha256.toLowerCase())
+  if ((await impronta(bytes)) !== String(r.sha256).toLowerCase())
     throw new ErroreUtente('Il documento risulta danneggiato.');
-  return { nomeFile: r.nomeFile, mime: r.mime, bytes };
+  // il database può venire da un backup di terzi: nome e tipo memorizzati non sono affidabili.
+  // Si ricavano di nuovo da nome e contenuto, e si apre solo un formato consentito e coerente.
+  const verifica = verificaDocumento(String(r.nomeFile), bytes);
+  if (!verifica.valido) throw new ErroreUtente(`Il documento non può essere aperto. ${verifica.motivo}`);
+  return {
+    nomeFile: nomeFileSicuro(String(r.nomeFile), verifica.estensione),
+    mime: verifica.mime,
+    bytes,
+  };
 }
 
 export async function aggiornaDocumento(

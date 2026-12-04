@@ -216,7 +216,7 @@ describe('budget, turni, documenti', () => {
   });
 
   it('documenti: archiviati nel database, senza duplicati, integri e inclusi nel backup', async () => {
-    const bytes = new TextEncoder().encode('Fattura n. 12 del 2026');
+    const bytes = new TextEncoder().encode('%PDF-1.4 Fattura n. 12 del 2026');
     const a = await archiviaDocumento(db, {
       titolo: 'Fattura 12',
       classe: 'fattura',

@@ -3,6 +3,34 @@
 Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
 [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+### Sicurezza
+
+Correzioni dalla revisione di sicurezza del 4 dicembre 2026. Un backup, un foglio di calcolo o un documento
+ricevuto da terzi non può più eseguire programmi, cambiare la struttura dell'archivio, cancellare i backup di
+un altro ente o bloccare il programma.
+
+- **Apertura dei documenti.** Si aprono con il programma predefinito solo formati passivi (PDF, immagini,
+  documenti Office/OpenDocument, testo) il cui contenuto corrisponde davvero all'estensione. Nome e tipo
+  memorizzati nell'archivio non sono più considerati affidabili: vengono ricavati di nuovo a ogni apertura.
+  Gli allegati del vecchio tipo accettano solo nomi di file semplici, senza percorsi.
+- **Ripristino dei backup.** Lo schema del database deve coincidere esattamente con quello delle migrazioni
+  per la versione dichiarata (niente trigger, viste, colonne, indici o vincoli in più); si controllano anche
+  le chiavi esterne, i documenti archiviati e gli allegati prima di sostituire l'archivio.
+- **Rotazione dei backup.** I nomi dei file contengono l'identificativo dell'ente su questo computer e la
+  rotazione elimina solo i backup automatici con quell'identificativo, non più quelli con una denominazione
+  simile. I backup nel vecchio formato non vengono mai eliminati automaticamente.
+- **Limiti sui file.** Dimensione massima controllata prima della lettura (documenti 10 MB, fogli di calcolo
+  20 MB, backup 512 MB); per i fogli .xlsx si controlla l'archivio compresso prima di aprirlo, poi righe,
+  colonne e lunghezza delle celle.
+- **Rilascio.** Le azioni GitHub sono fissate a un commit; la compilazione avviene senza permessi di scrittura e
+  la pubblicazione della bozza allega i checksum SHA-256 e un'attestazione di provenienza firmata. La CI
+  rifiuta azioni non fissate a un commit.
+- **Firma del codice per Windows.** L'eseguibile e gli installatori MSI e NSIS vengono firmati con Azure
+  Artifact Signing durante la compilazione (accesso ad Azure con OIDC, senza segreti nel repository); il
+  rilascio si ferma se un file non risulta firmato. Configurazione in `docs/FIRMA-WINDOWS.md`.
+
 ## [0.2.0] – 2026-12-01 (alpha)
 
 Prima versione pubblica, distribuita come **alpha** dalla pagina Releases di GitHub con installatori per

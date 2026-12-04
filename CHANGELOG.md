@@ -3,7 +3,10 @@
 Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
 [versionamento semantico](https://semver.org/lang/it/).
 
-## [Non rilasciato]
+## [0.2.1] – 2026-12-04 (alpha)
+
+Versione di correzione: nessuna modifica allo schema del database. I nuovi backup automatici hanno nel nome
+l'identificativo dell'ente; quelli già presenti restano e non vengono più eliminati dalla rotazione.
 
 ### Sicurezza
 

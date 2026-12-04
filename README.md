@@ -20,8 +20,9 @@ restano sul tuo computer.
    - **Windows**: `Terzo.Gestionale_<versione>_x64-setup.exe` (consigliato) oppure il file `.msi`;
    - **macOS**: `.dmg`; **Linux**: `.AppImage` o `.deb`.
 2. Avvia l'installatore e segui i passaggi. Su Windows serve WebView2, già presente su Windows 10/11 aggiornati.
-   Gli installatori non sono ancora firmati: Windows SmartScreen può mostrare un avviso («Ulteriori
-   informazioni» → «Esegui comunque») e su macOS va aperto con clic destro → «Apri».
+   Dalla versione 0.2.1 gli installatori Windows sono firmati digitalmente (Azure Artifact Signing); finché il
+   certificato non ha accumulato reputazione, SmartScreen può comunque mostrare un avviso («Ulteriori informazioni»
+   → «Esegui comunque»). L'installatore macOS non è firmato: va aperto con clic destro → «Apri».
 3. Apri **Terzo Gestionale**: scegli «Configura la tua associazione» (4 passi, meno di 3 minuti) oppure «Prova con
    dati di esempio» per fare pratica con l'«Associazione Demo APS».
 
@@ -163,7 +164,7 @@ Se conosci la risposta a uno di questi punti, con la fonte, apri una [issue](htt
   da portare fuori usa i backup cifrati.
 - I PDF usano il font Roboto incluso in pdfmake; l'interfaccia usa Inter.
 - Installatori macOS e Linux: compilati automaticamente, ma finora l'app è stata provata a fondo solo su Windows.
-- Installatori non firmati (vedi «Installazione»).
+- Installatore macOS non firmato (vedi «Installazione»).
 
 ## Roadmap
 

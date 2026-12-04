@@ -21,8 +21,22 @@ const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
 const MARCHI_HEIF = ['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1', 'heim', 'heis'];
 
-/** Testo semplice: niente byte nulli nei primi 64 KB. */
-const testoSemplice = (b: Uint8Array) => !b.subarray(0, 65536).includes(0);
+/**
+ * Testo semplice: niente caratteri nulli nei primi 64 KB. In UTF-16 (riconosciuto dal BOM) i caratteri
+ * ASCII contengono byte a zero: si controlla il testo decodificato, non i byte.
+ */
+const testoSemplice = (b: Uint8Array) => {
+  const inizio = b.subarray(0, 65536);
+  const codifica =
+    inizio[0] === 0xff && inizio[1] === 0xfe
+      ? 'utf-16le'
+      : inizio[0] === 0xfe && inizio[1] === 0xff
+        ? 'utf-16be'
+        : null;
+  if (!codifica) return !inizio.includes(0);
+  const testo = new TextDecoder(codifica).decode(inizio.subarray(2, 2 + ((inizio.length - 2) & ~1)));
+  return !testo.includes('\u0000');
+};
 
 export const FORMATI_DOCUMENTO: Record<string, FormatoDocumento> = {
   // la specifica PDF ammette l'intestazione entro i primi 1024 byte

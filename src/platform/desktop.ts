@@ -21,7 +21,7 @@ import {
 import { openPath } from '@tauri-apps/plugin-opener';
 import { TauriDb } from '@/data/tauri';
 import { ErroreUtente } from '@/data/repo/comune';
-import { DIMENSIONE_MASSIMA_BACKUP, ESTENSIONE_BACKUP } from '@/domain/backup';
+import { ESTENSIONE_BACKUP } from '@/domain/backup';
 import { nomeFileSicuro, riferimentoAllegatoValido, verificaDocumento } from '@/domain/fileSicuri';
 import {
   erroreFileTroppoGrande,
@@ -155,12 +155,9 @@ export function creaPiattaformaDesktop(): Piattaforma {
       }
       return out;
     },
-    async leggiFileBackup(p) {
-      const { size } = await stat(p);
-      if (size > DIMENSIONE_MASSIMA_BACKUP)
-        throw erroreFileTroppoGrande(nomeDaPercorso(p), size, DIMENSIONE_MASSIMA_BACKUP);
-      return readFile(p);
-    },
+    // nessun limite qui: serve anche a rileggere la copia appena scritta dell'archivio attuale.
+    // Il limite per i file da ripristinare si applica prima di leggerli (pagina Backup).
+    leggiFileBackup: (p) => readFile(p),
     async esportaBytes(db) {
       // copia temporanea coerente nella cartella dati, letta e subito eliminata
       const tmp = await join(await appConfigDir(), `esportazione-${Date.now()}.sqlite`);

@@ -374,6 +374,11 @@ describe('backup e ripristino', () => {
     }
     const finto = await verificaBackup(await inserisci('fattura.pdf', 'MZ\u0090 eseguibile'));
     expect(finto.errori.join(' ')).toMatch(/non corrisponde/);
+    // la copia di sicurezza dell'archivio attuale resta possibile: i controlli sui contenuti
+    // valgono solo per il ripristino
+    expect(await verificaBackup(await inserisci('vecchio.exe', 'MZ'), undefined, 'copia')).toMatchObject({
+      valido: true,
+    });
   });
 
   it('rifiuta allegati dei movimenti con percorsi', async () => {

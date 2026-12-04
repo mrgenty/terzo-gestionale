@@ -118,6 +118,25 @@ export interface NuovoDocumento {
 }
 
 /**
+ * Controlla che un file si possa archiviare (non vuoto, entro 10 MB, formato consentito e
+ * contenuto coerente). Da chiamare anche PRIMA di scritture collegate, per non lasciarle a metà.
+ */
+export function controllaDocumento(
+  nomeFile: string,
+  bytes: Uint8Array,
+): { estensione: string; mime: string } {
+  if (!bytes.length) throw new ErroreUtente('Il file è vuoto.');
+  if (bytes.length > DIMENSIONE_MASSIMA_DOCUMENTO) {
+    throw new ErroreUtente(
+      'Il file supera i 10 MB: riducilo (per esempio scansionando a risoluzione più bassa) e riprova.',
+    );
+  }
+  const verifica = verificaDocumento(nomeFile, bytes);
+  if (!verifica.valido) throw new ErroreUtente(verifica.motivo);
+  return verifica;
+}
+
+/**
  * Archivia un file. Se lo stesso file (stessa impronta SHA-256) è già in archivio non lo duplica:
  * aggiunge solo i nuovi collegamenti al documento esistente.
  */
@@ -125,14 +144,7 @@ export async function archiviaDocumento(
   db: Db,
   d: NuovoDocumento,
 ): Promise<{ id: number; esistente: boolean }> {
-  if (!d.bytes.length) throw new ErroreUtente('Il file è vuoto.');
-  if (d.bytes.length > DIMENSIONE_MASSIMA_DOCUMENTO) {
-    throw new ErroreUtente(
-      'Il file supera i 10 MB: riducilo (per esempio scansionando a risoluzione più bassa) e riprova.',
-    );
-  }
-  const verifica = verificaDocumento(d.nomeFile, d.bytes);
-  if (!verifica.valido) throw new ErroreUtente(verifica.motivo);
+  const verifica = controllaDocumento(d.nomeFile, d.bytes);
   const sha = await impronta(d.bytes);
   const gia = (
     await db.select<{ id: number }>('SELECT id FROM documenti WHERE sha256 = ? LIMIT 1', [sha])

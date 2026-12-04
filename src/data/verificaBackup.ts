@@ -63,9 +63,23 @@ function differenzeSchema(atteso: Map<string, string>, trovato: Map<string, stri
 const tabellaEsiste = (db: Database, nome: string) =>
   !!db.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [nome])[0];
 
-export async function verificaBackup(bytes: Uint8Array, wasmUrl?: string): Promise<EsitoVerifica> {
+/**
+ * `ripristino` (predefinito): tutti i controlli, per un file che sta per sostituire l'archivio.
+ * `copia`: solo che il file sia una copia leggibile e integra dell'archivio. Si usa per verificare
+ * il backup appena scritto dell'archivio attuale (anche quello di sicurezza prima di un ripristino):
+ * un documento non più ammesso nell'archivio attuale non deve impedire di salvarlo né di ripristinare
+ * un backup pulito.
+ */
+export type ScopoVerifica = 'ripristino' | 'copia';
+
+export async function verificaBackup(
+  bytes: Uint8Array,
+  wasmUrl?: string,
+  scopo: ScopoVerifica = 'ripristino',
+): Promise<EsitoVerifica> {
   const errori: string[] = [];
-  if (bytes.length > DIMENSIONE_MASSIMA_BACKUP) {
+  // limite per i file da ripristinare (possono venire da terzi); non per le copie dell'archivio attuale
+  if (scopo === 'ripristino' && bytes.length > DIMENSIONE_MASSIMA_BACKUP) {
     return {
       valido: false,
       errori: [
@@ -103,6 +117,16 @@ export async function verificaBackup(bytes: Uint8Array, wasmUrl?: string): Promi
     else if (!(versione >= 1)) errori.push('Il backup non indica una versione valida dello schema.');
     if (errori.length) return { valido: false, errori };
 
+    const ente = db.exec('SELECT denominazione FROM ente WHERE id = 1')[0]?.values[0]?.[0];
+    if (!ente) errori.push("Il backup non contiene i dati dell'ente.");
+    if (scopo === 'copia')
+      return {
+        valido: errori.length === 0,
+        errori,
+        denominazione: ente ? String(ente) : undefined,
+        versioneSchema: versione,
+      };
+
     // schema esattamente uguale a quello delle migrazioni per la versione dichiarata
     const diff = differenzeSchema(schemaDiRiferimento(SQL, versione), schemaDi(db));
     if (diff.length) {
@@ -114,9 +138,6 @@ export async function verificaBackup(bytes: Uint8Array, wasmUrl?: string): Promi
 
     const fk = db.exec('PRAGMA foreign_key_check')[0]?.values ?? [];
     if (fk.length) errori.push(`Riferimenti tra i dati non coerenti (${fk.length}).`);
-
-    const ente = db.exec('SELECT denominazione FROM ente WHERE id = 1')[0]?.values[0]?.[0];
-    if (!ente) errori.push("Il backup non contiene i dati dell'ente.");
 
     // documenti archiviati: nome con estensione consentita e contenuto corrispondente
     if (tabellaEsiste(db, 'documenti')) {

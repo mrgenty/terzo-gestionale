@@ -18,7 +18,7 @@ import {
   type MovimentoEsteso,
 } from '@/data/repo/movimenti';
 import { piattaforma, type FileLetto } from '@/platform';
-import { archiviaDocumento, DIMENSIONE_MASSIMA_DOCUMENTO } from '@/data/repo/documenti';
+import { archiviaDocumento, controllaDocumento, DIMENSIONE_MASSIMA_DOCUMENTO } from '@/data/repo/documenti';
 import { DocumentiCollegati } from '../componenti/DocumentiCollegati';
 import { AttribuzioniMovimento } from '../componenti/Attribuzioni';
 import { SheetContent } from '@/ui/overlay';
@@ -164,6 +164,8 @@ export function PannelloMovimento({
         await aggiornaMovimento(db, esistente.id, valori);
         return esistente.id;
       }
+      // l'allegato si controlla prima di registrare il movimento: se non è valido non si scrive nulla
+      if (daArchiviare) controllaDocumento(daArchiviare.nome, daArchiviare.bytes);
       const id = await creaMovimento(db, valori);
       if (daArchiviare) {
         await archiviaDocumento(db, {
@@ -447,7 +449,13 @@ export function PannelloMovimento({
                       maxByte: DIMENSIONE_MASSIMA_DOCUMENTO,
                     }),
                   );
-                  if (f) setDaArchiviare(f);
+                  if (!f) return;
+                  try {
+                    controllaDocumento(f.nome, f.bytes);
+                    setDaArchiviare(f);
+                  } catch (e) {
+                    toast.error(messaggioErrore(e));
+                  }
                 }}
               >
                 <Paperclip /> Allega scontrino o fattura

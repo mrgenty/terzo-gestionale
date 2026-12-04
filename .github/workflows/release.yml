@@ -2,51 +2,191 @@ name: Release
 
 # Builds the installers for Windows, macOS and Linux when a version tag (v*) is pushed and
 # attaches them to a draft GitHub release, to be reviewed and published by hand.
+#
+# Supply-chain hardening:
+# - every action is pinned to a full commit SHA (the tag is only a comment);
+# - the build jobs have read-only access and do not keep checkout credentials;
+# - only the small publish job can write: it uses no third-party action, publishes the
+#   SHA-256 checksums alongside the installers and a signed build-provenance attestation.
+#
+# Windows code signing (Azure Artifact Signing):
+# - the Windows job runs in the `release` environment and logs in to Azure with OIDC
+#   (federated credential, no stored secret);
+# - Tauri calls scripts/firma-windows.ps1 through `bundle > windows > signCommand`, so the app
+#   executable and both installers (MSI, NSIS) are signed after the bundler has patched them;
+# - the job fails if any produced .exe/.msi is not validly signed.
+# Required in the `release` environment: variables AZURE_CLIENT_ID, AZURE_TENANT_ID,
+# ARTIFACT_SIGNING_ENDPOINT, ARTIFACT_SIGNING_ACCOUNT, ARTIFACT_SIGNING_PROFILE
+# (see docs/FIRMA-WINDOWS.md).
 on:
   push:
     tags: ['v*']
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   build:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: windows-latest
-            args: ''
           - platform: macos-latest
             args: '--target universal-apple-darwin'
           - platform: ubuntu-22.04
             args: ''
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - name: Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
+          toolchain: stable
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: './src-tauri -> target'
       - run: npm ci
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Tauri CLI from the lockfile (devDependency), no third-party build action
+      - run: npx tauri build ${{ matrix.args }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Terzo Gestionale ${{ github.ref_name }}'
-          releaseBody: 'Vedi il CHANGELOG per le novità. Versione alpha: fai backup frequenti.'
-          releaseDraft: true
-          prerelease: true
-          args: ${{ matrix.args }}
+          name: installers-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            src-tauri/target/**/release/bundle/dmg/*.dmg
+            src-tauri/target/**/release/bundle/deb/*.deb
+            src-tauri/target/**/release/bundle/rpm/*.rpm
+            src-tauri/target/**/release/bundle/appimage/*.AppImage
+
+  build-windows:
+    runs-on: windows-latest
+    # environment protection (e.g. required reviewers, tag rules) guards the signing identity
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure for code signing
+    env:
+      ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+      ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+      ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+      # version of Microsoft's ArtifactSigning module (same one used by azure/artifact-signing-action v2.0.0)
+      ARTIFACT_SIGNING_MODULE_VERSION: '0.1.8'
+    steps:
+      - name: Signing configuration
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+        run: |
+          $mancanti = 'AZURE_CLIENT_ID', 'AZURE_TENANT_ID', 'ARTIFACT_SIGNING_ENDPOINT', 'ARTIFACT_SIGNING_ACCOUNT', 'ARTIFACT_SIGNING_PROFILE' |
+            Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
+          if ($mancanti) {
+            Write-Output "::error::Missing variables in the 'release' environment: $($mancanti -join ', '). See docs/FIRMA-WINDOWS.md."
+            exit 1
+          }
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: './src-tauri -> target'
+      - run: npm ci
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Install ArtifactSigning module
+        shell: pwsh
+        run: Install-Module -Name ArtifactSigning -RequiredVersion $env:ARTIFACT_SIGNING_MODULE_VERSION -Repository PSGallery -Scope CurrentUser -Force
+      - name: Build and sign
+        shell: pwsh
+        run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE 'scripts\firma-windows.ps1'
+          $config = @{
+            bundle = @{
+              windows = @{
+                signCommand = @{ cmd = 'pwsh'; args = @('-NoProfile', '-NonInteractive', '-File', $script, '%1') }
+              }
+            }
+          } | ConvertTo-Json -Depth 6 -Compress
+          $file = Join-Path $env:RUNNER_TEMP 'tauri.firma.json'
+          Set-Content -LiteralPath $file -Value $config -Encoding utf8
+          npx tauri build --config $file
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify signatures
+        shell: pwsh
+        run: |
+          $file = @(Get-Item src-tauri/target/release/*.exe) +
+            @(Get-ChildItem src-tauri/target/release/bundle -Recurse -Include *.exe, *.msi)
+          if ($file.Count -lt 3) { Write-Output "::error::Expected the app and two installers, found $($file.Count) files."; exit 1 }
+          $errori = 0
+          foreach ($f in $file) {
+            $s = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            Write-Output "$($s.Status)  $($f.Name)  $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid' -or -not $s.TimeStamperCertificate) { $errori++ }
+          }
+          if ($errori) { Write-Output "::error::$errori file(s) not validly signed and timestamped."; exit 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: installers-windows
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*.exe
+
+  publish:
+    needs: [build, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the draft release
+      id-token: write # sign the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: installers-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          mkdir -p release
+          find dist -type f -exec cp {} release/ \;
+          cd release
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: 'release/*'
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" release/* --draft --prerelease --verify-tag \
+              --title "Terzo Gestionale $TAG" \
+              --notes "Vedi il CHANGELOG per le novità. Versione alpha: fai backup frequenti. Gli installatori Windows sono firmati (Azure Artifact Signing). Verifica i file con SHA256SUMS.txt e con: gh attestation verify <file> --repo $GH_REPO"
+          fi

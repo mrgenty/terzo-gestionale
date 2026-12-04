@@ -13,7 +13,12 @@ import {
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
-import { analizzaNomeBackup, MAX_BACKUP_AUTOMATICI, type EsitoVerifica } from '@/domain/backup';
+import {
+  analizzaNomeBackup,
+  DIMENSIONE_MASSIMA_BACKUP,
+  MAX_BACKUP_AUTOMATICI,
+  type EsitoVerifica,
+} from '@/domain/backup';
 import { leggiImpostazione, scriviImpostazione } from '@/data/repo/ente';
 import { verificaBackup } from '@/data/verificaBackup';
 import { piattaforma, type InfoBackup } from '@/platform';
@@ -170,10 +175,13 @@ export function Backup() {
             <Button
               variant="outline"
               onClick={async () => {
-                const f = await piattaforma.apriFile({
-                  nome: 'Backup Terzo Gestionale',
-                  estensioni: ['sqlite', 'db', 'enc'],
-                });
+                const f = await esegui(() =>
+                  piattaforma.apriFile({
+                    nome: 'Backup Terzo Gestionale',
+                    estensioni: ['sqlite', 'db', 'enc'],
+                    maxByte: DIMENSIONE_MASSIMA_BACKUP,
+                  }),
+                );
                 if (f) await prepara(f.nome, f.bytes);
               }}
             >
@@ -450,7 +458,7 @@ function ChiediPassword({
 
 /** Copia cifrata da portare fuori dal computer (chiavetta, cloud, email al tesoriere). */
 function CopiaCifrata() {
-  const { db, ente } = useApp();
+  const { db, voce, ente } = useApp();
   const [aperto, setAperto] = React.useState(false);
   return (
     <Card className="mt-6">
@@ -482,7 +490,7 @@ function CopiaCifrata() {
         onConferma={async (pwd) => {
           const chiaro = await piattaforma.esportaBytes(db);
           const file = await cifra(chiaro, pwd);
-          const nome = nomeFileBackup(ente.denominazione, new Date(), 'manuale').replace(
+          const nome = nomeFileBackup(ente.denominazione, voce.id, new Date(), 'manuale').replace(
             '.tgbak.sqlite',
             ESTENSIONE_CIFRATA,
           );

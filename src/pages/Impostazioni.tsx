@@ -208,10 +208,13 @@ function SchedaEnte() {
                 variant="outline"
                 size="sm"
                 onClick={async () => {
-                  const f = await piattaforma.apriFile({
-                    nome: 'Immagini',
-                    estensioni: ['png', 'jpg', 'jpeg'],
-                  });
+                  const f = await esegui(() =>
+                    piattaforma.apriFile({
+                      nome: 'Immagini',
+                      estensioni: ['png', 'jpg', 'jpeg'],
+                      maxByte: 600_000,
+                    }),
+                  );
                   if (!f) return;
                   if (f.bytes.length > 600_000) return toast.error('Immagine troppo grande (max 600 KB).');
                   const tipo = f.nome.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';

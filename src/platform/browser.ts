@@ -6,7 +6,14 @@
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import { SqlJsDb } from '@/data/sqljs';
 import type { Db } from '@/data/db';
-import type { FileLetto, FiltroFile, InfoBackup, Piattaforma, VoceEnte } from './tipi';
+import {
+  erroreFileTroppoGrande,
+  type FileLetto,
+  type FiltroFile,
+  type InfoBackup,
+  type Piattaforma,
+  type VoceEnte,
+} from './tipi';
 
 const NOME_DB = 'terzo-gestionale';
 const STORE = 'kv';
@@ -113,13 +120,15 @@ export function creaPiattaformaBrowser(): Piattaforma {
       return nome;
     },
     apriFile(filtro?: FiltroFile): Promise<FileLetto | null> {
-      return new Promise((ok) => {
+      return new Promise((ok, ko) => {
         const input = document.createElement('input');
         input.type = 'file';
         if (filtro) input.accept = filtro.estensioni.map((e) => `.${e}`).join(',');
         input.onchange = async () => {
           const f = input.files?.[0];
           if (!f) return ok(null);
+          if (filtro?.maxByte != null && f.size > filtro.maxByte)
+            return ko(erroreFileTroppoGrande(f.name, f.size, filtro.maxByte));
           ok({ nome: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
         };
         input.oncancel = () => ok(null);

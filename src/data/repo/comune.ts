@@ -29,9 +29,21 @@ export async function prossimoId(db: Db, tabella: string): Promise<number> {
   return Number(r[0].n);
 }
 
+/**
+ * Nomi di tabelle e colonne finiscono nel testo SQL (non possono essere parametri): si accettano
+ * solo identificatori semplici. Le chiavi possono venire da righe lette dal database (Annulla).
+ */
+function identificatore(nome: string): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(nome)) throw new Error(`Nome SQL non valido: ${nome}`);
+  return nome;
+}
+
 /** INSERT con colonne dai campi dell'oggetto. */
 export function istruzioneInsert(tabella: string, valori: Record<string, Parametro | undefined>): Istruzione {
-  const chiavi = Object.keys(valori).filter((k) => valori[k] !== undefined);
+  identificatore(tabella);
+  const chiavi = Object.keys(valori)
+    .filter((k) => valori[k] !== undefined)
+    .map(identificatore);
   return {
     sql: `INSERT INTO ${tabella} (${chiavi.join(', ')}) VALUES (${chiavi.map(() => '?').join(', ')})`,
     params: chiavi.map((k) => valori[k] as Parametro),
@@ -43,7 +55,10 @@ export function istruzioneUpdate(
   id: number,
   valori: Record<string, Parametro | undefined>,
 ): Istruzione {
-  const chiavi = Object.keys(valori).filter((k) => valori[k] !== undefined && k !== 'id');
+  identificatore(tabella);
+  const chiavi = Object.keys(valori)
+    .filter((k) => valori[k] !== undefined && k !== 'id')
+    .map(identificatore);
   return {
     sql: `UPDATE ${tabella} SET ${chiavi.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`,
     params: [...chiavi.map((k) => valori[k] as Parametro), id],

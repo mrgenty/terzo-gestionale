@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 /** Servizi del sistema operativo: due implementazioni (desktop Tauri e browser). */
 import type { Db } from '@/data/db';
+import { ErroreUtente } from '@/data/repo/comune';
+
+/** Errore comune alle due piattaforme per un file oltre il limite consentito. */
+export function erroreFileTroppoGrande(nome: string, dimensione: number, maxByte: number) {
+  const mb = (n: number) => (n / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 });
+  return new ErroreUtente(`«${nome}» è troppo grande (${mb(dimensione)} MB): il limite è ${mb(maxByte)} MB.`);
+}
 
 export interface VoceEnte {
   id: string;
@@ -14,6 +21,8 @@ export interface VoceEnte {
 export interface FiltroFile {
   nome: string;
   estensioni: string[];
+  /** Dimensione massima: un file più grande viene rifiutato prima di leggerlo. */
+  maxByte?: number;
 }
 
 export interface FileLetto {

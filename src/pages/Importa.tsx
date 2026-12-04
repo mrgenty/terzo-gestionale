@@ -27,6 +27,7 @@ import { Avviso, Badge, Card, CardHeader, PageHeader, Tabs, TabsList, TabsTrigge
 import { Checkbox, Select } from '@/ui/form';
 import { cn } from '@/ui/cn';
 import { esegui, messaggioErrore, useApp, useDati } from '@/app/stato';
+import { DIMENSIONE_MASSIMA_FOGLIO } from '@/lib/limitiFile';
 
 interface Foglio {
   nome: string;
@@ -108,7 +109,13 @@ export function Importa() {
 
   const campi = campiPer(tipo);
   const carica = async () => {
-    const f = await piattaforma.apriFile({ nome: 'Fogli di calcolo', estensioni: ['xlsx', 'csv', 'txt'] });
+    const f = await esegui(() =>
+      piattaforma.apriFile({
+        nome: 'Fogli di calcolo',
+        estensioni: ['xlsx', 'csv', 'txt'],
+        maxByte: DIMENSIONE_MASSIMA_FOGLIO,
+      }),
+    );
     if (!f) return;
     try {
       const l = await leggiFoglio(f.nome, f.bytes);

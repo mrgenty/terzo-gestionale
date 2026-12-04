@@ -125,18 +125,46 @@ describe('backup', () => {
     const nomi = Array.from({ length: 35 }, (_v, i) =>
       nomeFileBackup(
         'Associazione Demo APS',
+        'ente-demo1',
         new Date(base.getTime() + i * 60000),
         i % 2 ? 'apertura' : 'chiusura',
       ),
     );
-    nomi.push(nomeFileBackup('Associazione Demo APS', base, 'manuale'));
-    nomi.push(nomeFileBackup('Altro ente', base, 'apertura'));
+    nomi.push(nomeFileBackup('Associazione Demo APS', 'ente-demo1', base, 'manuale'));
+    nomi.push(nomeFileBackup('Altro ente', 'ente-altro', base, 'apertura'));
     nomi.push('file-estraneo.txt');
-    expect(analizzaNomeBackup(nomi[0])).toMatchObject({ ente: 'associazione-demo-aps', motivo: 'chiusura' });
-    const da = backupDaEliminare(nomi, 'Associazione Demo APS', 30);
+    expect(analizzaNomeBackup(nomi[0])).toMatchObject({
+      ente: 'associazione-demo-aps',
+      idEnte: 'ente-demo1',
+      motivo: 'chiusura',
+    });
+    const da = backupDaEliminare(nomi, 'ente-demo1', 30);
     expect(da).toHaveLength(5);
     expect([...da].sort()).toEqual(nomi.slice(0, 5)); // i più vecchi
     expect(da.some((n) => n.includes('manuale'))).toBe(false);
+  });
+
+  it("un ente con denominazione uguale (dopo la normalizzazione) non tocca i backup dell'altro", () => {
+    const base = new Date(2026, 0, 1, 10, 0, 0);
+    const mio = Array.from({ length: 5 }, (_v, i) =>
+      nomeFileBackup('Associazione Demo APS', 'ente-a', new Date(base.getTime() + i * 60000), 'apertura'),
+    );
+    // denominazione scelta da un backup ripristinato per collidere con quella dell'altro ente
+    const altro = Array.from({ length: 5 }, (_v, i) =>
+      nomeFileBackup('ASSOCIAZIONE démo, APS!', 'ente-b', new Date(base.getTime() + i * 60000), 'apertura'),
+    );
+    expect(analizzaNomeBackup(mio[0])!.ente).toBe(analizzaNomeBackup(altro[0])!.ente);
+    expect(backupDaEliminare([...mio, ...altro], 'ente-b', 1).sort()).toEqual(altro.slice(0, 4).sort());
+    expect(backupDaEliminare([...mio, ...altro], 'ente-b', 1).some((n) => mio.includes(n))).toBe(false);
+  });
+
+  it('i backup nel vecchio formato (senza identificativo) non vengono mai eliminati', () => {
+    const vecchi = Array.from(
+      { length: 40 },
+      (_v, i) => `associazione-demo-aps_2025-01-01_10-${String(i).padStart(2, '0')}-00_apertura.tgbak.sqlite`,
+    );
+    expect(analizzaNomeBackup(vecchi[0])).toMatchObject({ idEnte: null, motivo: 'apertura' });
+    expect(backupDaEliminare(vecchi, 'ente-a', 1)).toEqual([]);
   });
 });
 

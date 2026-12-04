@@ -5,6 +5,13 @@ import Papa from 'papaparse';
 import type { DocumentoRendiconto, Riga } from '@/domain/rendiconto/documento';
 import { formatData } from '@/domain/date';
 import { NOTA_PROVVISORIO } from './pdf/documenti';
+import {
+  controllaMatrice,
+  controllaZip,
+  DIMENSIONE_MASSIMA_FOGLIO,
+  LUNGHEZZA_MASSIMA_CELLA,
+  RIGHE_MASSIME_FOGLIO,
+} from './limitiFile';
 
 const FORMATO_EURO = '#,##0.00;[Red]-#,##0.00';
 
@@ -193,6 +200,10 @@ export async function leggiFoglio(
   bytes: Uint8Array,
 ): Promise<{ intestazioni: string[]; righe: unknown[][] }> {
   const est = nome.split('.').pop()?.toLowerCase();
+  if (bytes.length > DIMENSIONE_MASSIMA_FOGLIO)
+    throw new Error(
+      `Il file supera i ${DIMENSIONE_MASSIMA_FOGLIO / 1048576} MB: dividilo in più file e importali uno alla volta.`,
+    );
   let matrice: unknown[][];
   if (est === 'csv' || est === 'txt') {
     let testoFile = new TextDecoder('utf-8').decode(bytes);
@@ -200,15 +211,28 @@ export async function leggiFoglio(
     const p = Papa.parse<string[]>(testoFile.replace(/^FEFF/, ''), {
       skipEmptyLines: 'greedy',
       delimiter: '',
+      // si legge al massimo una riga oltre il limite, per poterlo segnalare
+      preview: RIGHE_MASSIME_FOGLIO + 2,
     });
     matrice = p.data;
+    const errore = controllaMatrice(
+      matrice.length - 1,
+      matrice.reduce((m, r) => Math.max(m, r.length), 0),
+    );
+    if (errore) throw new Error(errore);
   } else if (est === 'xlsx') {
+    // indice dello ZIP controllato prima di decomprimere: niente "bombe di decompressione"
+    const erroreZip = controllaZip(bytes);
+    if (erroreZip) throw new Error(erroreZip);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
     );
     const ws = wb.worksheets[0];
     if (!ws) throw new Error('Il file non contiene fogli.');
+    // dimensioni controllate prima di scorrere le celle (getCell crea le celle mancanti)
+    const errore = controllaMatrice(ws.actualRowCount - 1, ws.columnCount);
+    if (errore) throw new Error(errore);
     matrice = [];
     ws.eachRow({ includeEmpty: false }, (row) => {
       const valori: unknown[] = [];
@@ -234,6 +258,8 @@ export async function leggiFoglio(
     );
   }
   if (!matrice.length) throw new Error('Il file è vuoto.');
+  if (matrice.some((r) => r.some((v) => typeof v === 'string' && v.length > LUNGHEZZA_MASSIMA_CELLA)))
+    throw new Error(`Il file contiene celle con più di ${LUNGHEZZA_MASSIMA_CELLA} caratteri.`);
   const [intest, ...righe] = matrice;
   return { intestazioni: intest.map((x) => String(x ?? '').trim()), righe };
 }

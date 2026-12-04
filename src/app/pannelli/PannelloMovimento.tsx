@@ -18,7 +18,7 @@ import {
   type MovimentoEsteso,
 } from '@/data/repo/movimenti';
 import { piattaforma, type FileLetto } from '@/platform';
-import { archiviaDocumento } from '@/data/repo/documenti';
+import { archiviaDocumento, DIMENSIONE_MASSIMA_DOCUMENTO } from '@/data/repo/documenti';
 import { DocumentiCollegati } from '../componenti/DocumentiCollegati';
 import { AttribuzioniMovimento } from '../componenti/Attribuzioni';
 import { SheetContent } from '@/ui/overlay';
@@ -26,7 +26,7 @@ import { Button } from '@/ui/button';
 import { Campo, DataInput, ImportoInput, Input, Select } from '@/ui/form';
 import { Avviso, Kbd, Termine } from '@/ui/misc';
 import { cn } from '@/ui/cn';
-import { esegui, notificaConAnnulla, useApp, useDati } from '../stato';
+import { esegui, messaggioErrore, notificaConAnnulla, useApp, useDati } from '../stato';
 import { preferenza } from '../preferenze';
 import { SceltaCategoria } from './SceltaCategoria';
 
@@ -391,7 +391,11 @@ export function PannelloMovimento({
                 <button
                   type="button"
                   className="min-w-0 flex-1 truncate text-left text-primary hover:underline"
-                  onClick={() => void piattaforma.apriAllegato(voce, allegato)}
+                  onClick={() =>
+                    void piattaforma
+                      .apriAllegato(voce, allegato)
+                      .catch((e: unknown) => toast.error(messaggioErrore(e)))
+                  }
                 >
                   {allegato.replace(/^\d+-/, '')}
                 </button>
@@ -436,10 +440,13 @@ export function PannelloMovimento({
                 size="sm"
                 disabled={bloccato}
                 onClick={async () => {
-                  const f = await piattaforma.apriFile({
-                    nome: 'Documenti',
-                    estensioni: ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'webp', 'doc', 'docx', 'xlsx'],
-                  });
+                  const f = await esegui(() =>
+                    piattaforma.apriFile({
+                      nome: 'Documenti',
+                      estensioni: ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'webp', 'doc', 'docx', 'xlsx'],
+                      maxByte: DIMENSIONE_MASSIMA_DOCUMENTO,
+                    }),
+                  );
                   if (f) setDaArchiviare(f);
                 }}
               >

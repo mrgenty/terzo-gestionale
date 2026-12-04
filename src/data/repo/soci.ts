@@ -20,12 +20,14 @@ import {
   inserisci,
   istantanea,
   istruzioneInsert,
+  istruzioneUpdate,
   notificaModifica,
   prossimoId,
   type Istantanea,
 } from './comune';
 import { esercizioModificabile, leggiEsercizio } from './ente';
 import { istruzioneMovimento } from './movimenti';
+import { scritturaPersonaConStorico } from './registri';
 import { assicuraModificabile } from '@/domain/esercizi';
 
 // ---------- persone
@@ -81,7 +83,11 @@ export async function creaPersona(db: Db, p: DatiPersona): Promise<number> {
 }
 
 export async function aggiornaPersona(db: Db, id: number, p: Partial<DatiPersona>) {
-  await aggiorna(db, 'persone', id, pulisci(p));
+  const valori = pulisci(p);
+  // se la persona è un volontario, la modifica resta nello storico del registro (stessa transazione)
+  await scritturaPersonaConStorico(db, id, valori as Partial<Persona>, [
+    istruzioneUpdate('persone', id, valori),
+  ]);
   notificaModifica('persone');
 }
 

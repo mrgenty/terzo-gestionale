@@ -9,6 +9,8 @@ import {
   storicoVolontario,
   verificaRegistroVolontari,
 } from './repo/registri';
+import { aggiornaPersona } from './repo/soci';
+import { anonimizzaPersona } from './repo/privacyImport';
 
 const OGGI = '2026-10-15';
 
@@ -74,6 +76,43 @@ describe('registro dei volontari', () => {
     const esito = await verificaRegistroVolontari(db);
     expect(esito.integro).toBe(false);
     expect(esito.problemi.join(' ')).toMatch(new RegExp(`n\\. ${v.numero} modificata fuori dal programma`));
+  });
+
+  it('mantiene una sola catena con operazioni contemporanee', async () => {
+    const [a, b] = await elencoVolontari(db);
+    await Promise.all([
+      elencoVolontari(db),
+      salvaVolontario(db, { ...a, note: 'uno' }),
+      salvaVolontario(db, { ...b, note: 'due' }),
+      verificaRegistroVolontari(db),
+      salvaVolontario(db, { ...a, note: 'tre' }),
+    ]);
+    const esito = await verificaRegistroVolontari(db);
+    expect(esito.problemi).toEqual([]);
+    expect((await storicoVolontario(db, a.id)).map((x) => x.operazione)).toEqual([
+      'iscrizione',
+      'modifica',
+      'modifica',
+    ]);
+  });
+
+  it('registra nello storico le modifiche all’anagrafica del volontario', async () => {
+    const [v] = await elencoVolontari(db);
+    await aggiornaPersona(db, v.personaId, { indirizzo: 'Via Nuova 1' });
+    // email e telefono non sono stampati nel registro: nessuna voce
+    await aggiornaPersona(db, v.personaId, { email: 'nuova@example.org' });
+    expect((await storicoVolontario(db, v.id)).map((x) => x.operazione)).toEqual(['iscrizione', 'modifica']);
+    expect((await verificaRegistroVolontari(db)).integro).toBe(true);
+  });
+
+  it('registra l’anonimizzazione e rileva le modifiche all’anagrafica fatte fuori dal programma', async () => {
+    const [v, w] = await elencoVolontari(db);
+    // l'anonimizzazione (completa o parziale) non deve lasciare il registro disallineato
+    await anonimizzaPersona(db, v.personaId);
+    expect((await verificaRegistroVolontari(db)).integro).toBe(true);
+    await db.execute("UPDATE persone SET cognome = 'Alterato' WHERE id = ?", [w.personaId]);
+    const esito = await verificaRegistroVolontari(db);
+    expect(esito.problemi.join(' ')).toMatch(new RegExp(`n\\. ${w.numero} modificata fuori dal programma`));
   });
 
   it('rileva voci dello storico ricostruite senza ricalcolare la catena', async () => {

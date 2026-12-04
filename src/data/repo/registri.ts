@@ -15,7 +15,7 @@ import {
   type Verbale,
   type Volontario,
 } from '@/domain/types';
-import type { Db } from '../db';
+import type { Db, Istruzione } from '../db';
 import {
   aggiorna,
   conBooleani,
@@ -42,7 +42,7 @@ export interface VolontarioEsteso extends Volontario {
 export async function elencoVolontari(db: Db): Promise<VolontarioEsteso[]> {
   await allineaStoricoVolontari(db);
   const v = await db.select<Volontario>('SELECT * FROM volontari ORDER BY numero');
-  const persone = new Map((await db.select<Persona>('SELECT * FROM persone')).map((p) => [p.id, p]));
+  const persone = await personePerId(db);
   return v.map((x) => {
     const p = persone.get(x.personaId)!;
     return { ...x, persona: p, nominativo: nomePersona(p) };
@@ -53,8 +53,9 @@ export async function elencoVolontari(db: Db): Promise<VolontarioEsteso[]> {
  * Registro dei volontari (art. 17 CTS, DM 6/10/2021 art. 3). In forma elettronica deve garantire
  * l'inalterabilità delle scritture (art. 2215-bis c.c.): le iscrizioni non si eliminano, il numero non
  * cambia e ogni iscrizione, modifica o cancellazione resta in uno storico in sola aggiunta, in cui ogni
- * voce porta l'impronta SHA-256 della precedente. La data certa richiede invece un atto esterno
- * (firma digitale con marca temporale, PEC o vidimazione del registro stampato).
+ * voce porta l'impronta SHA-256 della precedente. Ogni voce contiene i dati stampati nel registro,
+ * anagrafica compresa: anche le modifiche fatte dalla scheda della persona lasciano traccia. La data
+ * certa richiede invece un atto esterno (firma digitale con marca temporale, PEC o vidimazione).
  */
 export type OperazioneStorico = 'iscrizione' | 'modifica' | 'cancellazione' | 'riattivazione';
 
@@ -80,8 +81,47 @@ const CAMPI_REGISTRO = [
   'note',
 ] as const;
 
-function datiRegistro(v: Partial<Volontario>): string {
-  return JSON.stringify(Object.fromEntries(CAMPI_REGISTRO.map((k) => [k, v[k] ?? null])));
+/** Dati anagrafici stampati nel registro (DM 6/10/2021 art. 3: generalità, codice fiscale, residenza). */
+const CAMPI_PERSONA = [
+  'nome',
+  'cognome',
+  'codiceFiscale',
+  'dataNascita',
+  'luogoNascita',
+  'indirizzo',
+  'cap',
+  'comune',
+  'provincia',
+] as const;
+
+function datiRegistro(v: Partial<Volontario>, p: Partial<Persona> | undefined): string {
+  return JSON.stringify({
+    ...Object.fromEntries(CAMPI_REGISTRO.map((k) => [k, v[k] ?? null])),
+    persona: Object.fromEntries(CAMPI_PERSONA.map((k) => [k, p?.[k] ?? null])),
+  });
+}
+
+async function personePerId(db: Db): Promise<Map<number, Persona>> {
+  return new Map((await db.select<Persona>('SELECT * FROM persone')).map((p) => [p.id, p]));
+}
+
+async function leggiPersonaGrezza(db: Db, id: number): Promise<Persona | undefined> {
+  return (await db.select<Persona>('SELECT * FROM persone WHERE id = ?', [id]))[0];
+}
+
+/**
+ * Ogni scrittura sullo storico legge l'ultima impronta e aggiunge la voce successiva: due operazioni
+ * intrecciate (pagine che si caricano insieme, doppio effetto di StrictMode) creerebbero due catene
+ * dallo stesso punto. Le serializziamo per database; le funzioni interne non riprendono la coda.
+ */
+const codaStorico = new WeakMap<Db, Promise<unknown>>();
+function inSerie<T>(db: Db, fn: () => Promise<T>): Promise<T> {
+  const p = (codaStorico.get(db) ?? Promise.resolve()).then(fn);
+  codaStorico.set(
+    db,
+    p.catch(() => undefined),
+  );
+  return p;
 }
 
 export async function improntaStorico(
@@ -96,41 +136,77 @@ export async function improntaStorico(
   return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function istruzioneStorico(
-  db: Db,
-  volontarioId: number,
-  operazione: OperazioneStorico,
-  dati: string,
-  precedente?: string,
-) {
-  const prec =
-    precedente ??
-    (
-      await db.select<{ impronta: string }>('SELECT impronta FROM volontariStorico ORDER BY id DESC LIMIT 1')
-    )[0]?.impronta ??
-    '';
-  const quando = new Date().toISOString();
-  const impronta = await improntaStorico(prec, volontarioId, operazione, quando, dati);
-  return {
-    istruzione: istruzioneInsert('volontariStorico', { volontarioId, quando, operazione, dati, impronta }),
-    impronta,
-  };
+interface NuovaVoce {
+  volontarioId: number;
+  operazione: OperazioneStorico;
+  dati: string;
 }
 
-/** Iscrizioni precedenti alla versione 0.3.0: le registra nello storico così come sono. */
-export async function allineaStoricoVolontari(db: Db) {
+/** Istruzioni per le voci dello storico, in catena dopo l'ultima registrata. Solo dentro `inSerie`. */
+async function vociStorico(db: Db, voci: NuovaVoce[]): Promise<Istruzione[]> {
+  let prec =
+    (
+      await db.select<{ impronta: string }>('SELECT impronta FROM volontariStorico ORDER BY id DESC LIMIT 1')
+    )[0]?.impronta ?? '';
+  const out: Istruzione[] = [];
+  for (const v of voci) {
+    const quando = new Date().toISOString();
+    const impronta = await improntaStorico(prec, v.volontarioId, v.operazione, quando, v.dati);
+    out.push(istruzioneInsert('volontariStorico', { ...v, quando, impronta }));
+    prec = impronta;
+  }
+  return out;
+}
+
+async function allineaInterno(db: Db) {
   const senza = await db.select<Volontario>(
     'SELECT * FROM volontari WHERE id NOT IN (SELECT volontarioId FROM volontariStorico) ORDER BY numero',
   );
   if (!senza.length) return;
-  let prec: string | undefined;
-  const istr = [];
-  for (const v of senza) {
-    const r = await istruzioneStorico(db, v.id, 'iscrizione', datiRegistro(v), prec);
-    istr.push(r.istruzione);
-    prec = r.impronta;
-  }
-  await db.batch(istr);
+  const persone = await personePerId(db);
+  await db.batch(
+    await vociStorico(
+      db,
+      senza.map((v) => ({
+        volontarioId: v.id,
+        operazione: 'iscrizione',
+        dati: datiRegistro(v, persone.get(v.personaId)),
+      })),
+    ),
+  );
+}
+
+/** Iscrizioni precedenti alla versione 0.3.0: le registra nello storico così come sono. */
+export function allineaStoricoVolontari(db: Db): Promise<void> {
+  return inSerie(db, () => allineaInterno(db));
+}
+
+/**
+ * Esegue le istruzioni che modificano l'anagrafica di una persona e, se la persona è un volontario e i
+ * dati stampati nel registro cambiano, aggiunge le voci di modifica allo storico nella stessa transazione.
+ */
+export function scritturaPersonaConStorico(
+  db: Db,
+  personaId: number,
+  modifiche: Partial<Persona>,
+  istruzioni: Istruzione[],
+): Promise<void> {
+  return inSerie(db, async () => {
+    await allineaInterno(db);
+    const prima = await leggiPersonaGrezza(db, personaId);
+    const dopo = {
+      ...prima,
+      ...Object.fromEntries(Object.entries(modifiche).filter(([, x]) => x !== undefined)),
+    } as Partial<Persona>;
+    const voci: NuovaVoce[] = [];
+    const volontari = await db.select<Volontario>('SELECT * FROM volontari WHERE personaId = ?', [personaId]);
+    for (const v of volontari) {
+      const dati = datiRegistro(v, dopo);
+      if (dati !== datiRegistro(v, prima)) voci.push({ volontarioId: v.id, operazione: 'modifica', dati });
+    }
+    await db.batch([...istruzioni, ...(await vociStorico(db, voci))]);
+    if (voci.length) notificaModifica('volontari');
+  });
 }
 
 export async function storicoVolontario(db: Db, volontarioId: number): Promise<VoceStoricoVolontari[]> {
@@ -149,63 +225,80 @@ export interface EsitoVerificaRegistro {
 }
 
 /** Ricalcola la catena dello storico e confronta lo stato attuale di ogni iscrizione con l'ultima voce. */
-export async function verificaRegistroVolontari(db: Db): Promise<EsitoVerificaRegistro> {
-  const voci = await db.select<VoceStoricoVolontari>('SELECT * FROM volontariStorico ORDER BY id');
-  const problemi: string[] = [];
-  let prec = '';
-  const ultima = new Map<number, string>();
-  for (const v of voci) {
-    const atteso = await improntaStorico(prec, v.volontarioId, v.operazione, v.quando, v.dati);
-    if (atteso !== v.impronta) problemi.push(`Voce ${v.id} dello storico alterata o fuori sequenza.`);
-    prec = v.impronta;
-    ultima.set(v.volontarioId, v.dati);
-  }
-  for (const v of await db.select<Volontario>('SELECT * FROM volontari ORDER BY numero')) {
-    const d = ultima.get(v.id);
-    if (d === undefined) problemi.push(`Iscrizione n. ${v.numero} senza storico.`);
-    else if (d !== datiRegistro(v))
-      problemi.push(`Iscrizione n. ${v.numero} modificata fuori dal programma.`);
-  }
-  return {
-    integro: problemi.length === 0,
-    problemi,
-    voci: voci.length,
-    ultimaImpronta: voci.at(-1)?.impronta ?? null,
-  };
+export function verificaRegistroVolontari(db: Db): Promise<EsitoVerificaRegistro> {
+  return inSerie(db, async () => {
+    await allineaInterno(db);
+    const voci = await db.select<VoceStoricoVolontari>('SELECT * FROM volontariStorico ORDER BY id');
+    const problemi: string[] = [];
+    let prec = '';
+    const ultima = new Map<number, string>();
+    for (const v of voci) {
+      const atteso = await improntaStorico(prec, v.volontarioId, v.operazione, v.quando, v.dati);
+      if (atteso !== v.impronta) problemi.push(`Voce ${v.id} dello storico alterata o fuori sequenza.`);
+      prec = v.impronta;
+      ultima.set(v.volontarioId, v.dati);
+    }
+    const persone = await personePerId(db);
+    for (const v of await db.select<Volontario>('SELECT * FROM volontari ORDER BY numero')) {
+      const d = ultima.get(v.id);
+      if (d === undefined) problemi.push(`Iscrizione n. ${v.numero} senza storico.`);
+      else if (d !== datiRegistro(v, persone.get(v.personaId)))
+        problemi.push(`Iscrizione n. ${v.numero} modificata fuori dal programma.`);
+    }
+    return {
+      integro: problemi.length === 0,
+      problemi,
+      voci: voci.length,
+      ultimaImpronta: voci.at(-1)?.impronta ?? null,
+    };
+  });
 }
 
 export async function salvaVolontario(db: Db, v: Omit<Volontario, 'id' | 'numero'> & { id?: number }) {
   if (!v.dataInizio) throw new ErroreUtente("Indica la data di inizio dell'attività.");
   if (v.dataFine && v.dataFine < v.dataInizio)
     throw new ErroreUtente('La data di fine non può precedere quella di inizio.');
-  await allineaStoricoVolontari(db);
-  const id = v.id;
   // solo le colonne del registro (il numero non si sceglie: lo assegna il programma)
   const valori = Object.fromEntries(
     CAMPI_REGISTRO.filter((k) => k !== 'numero').map((k) => [k, v[k] ?? null]),
   ) as Omit<Volontario, 'id' | 'numero'>;
-  if (id) {
-    const [prima] = await db.select<Volontario>('SELECT * FROM volontari WHERE id = ?', [id]);
-    if (!prima) throw new ErroreUtente('Volontario inesistente.');
-    const dopo = { ...prima, ...valori, numero: prima.numero };
-    const dati = datiRegistro(dopo);
-    if (dati === datiRegistro(prima)) return;
-    const operazione: OperazioneStorico =
-      !prima.dataFine && dopo.dataFine
-        ? 'cancellazione'
-        : prima.dataFine && !dopo.dataFine
-          ? 'riattivazione'
-          : 'modifica';
-    const { istruzione } = await istruzioneStorico(db, id, operazione, dati);
-    await db.batch([istruzioneUpdate('volontari', id, valori), istruzione]);
-  } else {
-    const nuovoId = await prossimoId(db, 'volontari');
-    const [{ n }] = await db.select<{ n: number }>('SELECT COALESCE(MAX(numero), 0) + 1 AS n FROM volontari');
-    const riga = { ...valori, id: nuovoId, numero: Number(n) };
-    const { istruzione } = await istruzioneStorico(db, nuovoId, 'iscrizione', datiRegistro(riga));
-    await db.batch([istruzioneInsert('volontari', riga), istruzione]);
-  }
-  notificaModifica('volontari');
+  const modificato = await inSerie(db, async () => {
+    await allineaInterno(db);
+    const persona = await leggiPersonaGrezza(db, valori.personaId);
+    if (!persona) throw new ErroreUtente('Persona inesistente.');
+    if (v.id) {
+      const id = v.id;
+      const [prima] = await db.select<Volontario>('SELECT * FROM volontari WHERE id = ?', [id]);
+      if (!prima) throw new ErroreUtente('Volontario inesistente.');
+      const dopo = { ...prima, ...valori, numero: prima.numero };
+      const dati = datiRegistro(dopo, persona);
+      if (dati === datiRegistro(prima, await leggiPersonaGrezza(db, prima.personaId))) return false;
+      const operazione: OperazioneStorico =
+        !prima.dataFine && dopo.dataFine
+          ? 'cancellazione'
+          : prima.dataFine && !dopo.dataFine
+            ? 'riattivazione'
+            : 'modifica';
+      await db.batch([
+        istruzioneUpdate('volontari', id, valori),
+        ...(await vociStorico(db, [{ volontarioId: id, operazione, dati }])),
+      ]);
+    } else {
+      const nuovoId = await prossimoId(db, 'volontari');
+      const [{ n }] = await db.select<{ n: number }>(
+        'SELECT COALESCE(MAX(numero), 0) + 1 AS n FROM volontari',
+      );
+      const riga = { ...valori, id: nuovoId, numero: Number(n) };
+      await db.batch([
+        istruzioneInsert('volontari', riga),
+        ...(await vociStorico(db, [
+          { volontarioId: nuovoId, operazione: 'iscrizione', dati: datiRegistro(riga, persona) },
+        ])),
+      ]);
+    }
+    return true;
+  });
+  if (modificato) notificaModifica('volontari');
 }
 
 // ---------- donazioni e ricevute

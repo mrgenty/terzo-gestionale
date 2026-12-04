@@ -62,6 +62,24 @@ describe('file dei documenti', () => {
     expect(verificaDocumento('f.txt', b([0x4d, 0x5a, 0x00, 0x01]))).toMatchObject({ valido: false });
   });
 
+  it('accetta testo UTF-16 con BOM, ma non un binario travestito', () => {
+    const utf16le = (s: string) => {
+      const out = [0xff, 0xfe];
+      for (const c of s) out.push(c.charCodeAt(0) & 0xff, c.charCodeAt(0) >> 8);
+      return new Uint8Array(out);
+    };
+    const utf16be = (s: string) => {
+      const out = [0xfe, 0xff];
+      for (const c of s) out.push(c.charCodeAt(0) >> 8, c.charCodeAt(0) & 0xff);
+      return new Uint8Array(out);
+    };
+    expect(verificaDocumento('note.txt', utf16le('Verbale assemblea'))).toMatchObject({ valido: true });
+    expect(verificaDocumento('note.txt', utf16be('Verbale assemblea'))).toMatchObject({ valido: true });
+    expect(verificaDocumento('note.txt', b([0xff, 0xfe, 0x00, 0x00, 0x41, 0x00]))).toMatchObject({
+      valido: false,
+    });
+  });
+
   it('il nome della copia temporanea ha solo caratteri semplici e l’estensione verificata', () => {
     expect(nomeFileSicuro('Fattura n. 12/2026 (copia).pdf', 'pdf')).toBe('Fattura n_ 12_2026 _copia.pdf');
     expect(nomeFileSicuro('...', 'pdf')).toBe('documento.pdf');

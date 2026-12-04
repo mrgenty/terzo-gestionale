@@ -22,6 +22,7 @@ import {
 import { leggiImpostazione, scriviImpostazione } from '@/data/repo/ente';
 import { verificaBackup } from '@/data/verificaBackup';
 import { piattaforma, type InfoBackup } from '@/platform';
+import { erroreFileTroppoGrande } from '@/platform/tipi';
 import { Button } from '@/ui/button';
 import { Avviso, Badge, Card, CardHeader, PageHeader } from '@/ui/misc';
 import { Input, Interruttore, Label } from '@/ui/form';
@@ -233,6 +234,8 @@ export function Backup() {
                   size="sm"
                   onClick={async () => {
                     try {
+                      if (b.dimensione != null && b.dimensione > DIMENSIONE_MASSIMA_BACKUP)
+                        throw erroreFileTroppoGrande(b.nome, b.dimensione, DIMENSIONE_MASSIMA_BACKUP);
                       await prepara(b.nome, await piattaforma.leggiFileBackup(b.percorso));
                     } catch (e) {
                       toast.error(messaggioErrore(e));

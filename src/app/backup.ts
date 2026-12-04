@@ -30,7 +30,13 @@ export async function eseguiBackup(db: Db, voce: VoceEnte, denominazione: string
   const cartella = imp.cartella ?? (await piattaforma.cartellaBackupPredefinita());
   const nome = nomeFileBackup(denominazione, voce.id, new Date(), motivo);
   const percorso = await piattaforma.scriviBackup(db, cartella, nome);
-  const esito = await verificaBackup(await piattaforma.leggiFileBackup(percorso), piattaforma.wasmUrl);
+  // copia dell'archivio attuale: basta che sia leggibile e integra (i controlli sui contenuti
+  // valgono per il ripristino, e non devono impedire di salvare una copia di sicurezza)
+  const esito = await verificaBackup(
+    await piattaforma.leggiFileBackup(percorso),
+    piattaforma.wasmUrl,
+    'copia',
+  );
   if (!esito.valido) throw new Error(`Il backup appena creato non è valido: ${esito.errori.join(' ')}`);
   const esistenti = await piattaforma.elencoBackup(cartella);
   for (const n of backupDaEliminare(

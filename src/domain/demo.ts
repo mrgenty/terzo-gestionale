@@ -775,7 +775,7 @@ export function generaDatiDemo(oggi: DataISO, seme = 2026): DatiDemo {
       data: d(annoCorrente, 4, 28),
       luogo: sede,
       titolo: `Approvazione del rendiconto dell'esercizio ${A}`,
-      testo: `Il giorno 28/04/${annoCorrente} alle ore 20:30, presso la sede, si è riunita in seconda convocazione l'assemblea ordinaria dei soci. Presiede Giulia Rossi, segretario Marco Bianchi. Sono presenti 24 soci su 38 aventi diritto.\n\nIl Presidente illustra il rendiconto per cassa dell'esercizio ${A}. Dopo discussione l'assemblea, all'unanimità, approva il rendiconto e dà mandato al Presidente di depositarlo presso il RUNTS entro il 30 giugno.`,
+      testo: `Il giorno 28/04/${annoCorrente} alle ore 20:30, presso la sede, si è riunita in seconda convocazione l'assemblea ordinaria dei soci. Presiede Giulia Rossi, segretario Marco Bianchi. Sono presenti 24 soci su 38 aventi diritto.\n\nIl Presidente illustra il rendiconto per cassa dell'esercizio ${A}. Dopo discussione l'assemblea, all'unanimità, approva il rendiconto e dà mandato al Presidente di depositarlo presso il RUNTS entro 180 giorni dalla chiusura dell'esercizio.`,
     },
     {
       organo: 'consiglio',

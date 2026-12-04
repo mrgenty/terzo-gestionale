@@ -101,6 +101,12 @@ Registra chi fa volontariato in modo non occasionale, con le attività svolte e 
 (obbligatoria). Il programma avvisa se un volontario attivo non è assicurato o se la polizza è scaduta.
 **Stampa registro** produce il PDF del registro dei volontari.
 
+Il registro è **inalterabile**: ogni volontario ha un numero di iscrizione che non cambia, le iscrizioni non si
+eliminano (per cancellare un volontario indica la **data di fine attività**) e ogni modifica resta nello
+**storico**, visibile in fondo alla scheda. Il programma controlla a ogni apertura che lo storico non sia stato
+alterato. Per dare **data certa** al registro tenuto al computer firma digitalmente con marca temporale il PDF
+stampato, oppure trascrivi il registro su un registro numerato e vidimato.
+
 ![Volontari](screenshot/chiaro/12-volontari.png)
 
 ## 7. Donazioni e ricevute
@@ -137,9 +143,13 @@ Le altre schede:
 - **Quadratura**: controlla che saldo iniziale + entrate − uscite = saldo finale per ogni conto. Scrivi il saldo
   dell'estratto conto di fine anno: se coincide compare «Quadra».
 - **Figurativi**: valori facoltativi di ciò che l'ente riceve senza pagare (es. ore dei volontari).
-- **Note in calce** (solo Modello E): testo per le attività diverse e per le raccolte fondi occasionali; il pulsante
-  **Proponi dai movimenti** prepara un riepilogo delle feste ed eventi.
-- **Pronto per l'approvazione**: la lista dei controlli. Da qui si passa alla **chiusura guidata**.
+- **Note in calce** (Modello D ed E): testo per le attività diverse (art. 13 c. 6) e per le raccolte fondi
+  occasionali (art. 48 c. 3). Se ci sono attività diverse il programma calcola il test del DM 107/2021 (30% delle
+  entrate o 66% dei costi) e propone un testo; il pulsante **Proponi dai movimenti** prepara un riepilogo delle
+  feste ed eventi.
+- **Pronto per l'approvazione**: la lista dei controlli. Da qui si passa alla **chiusura guidata**. In fondo, il
+  riquadro **Deposito al RUNTS** indica la scadenza (180 giorni dalla chiusura), il valore da scrivere nel campo
+  «Totale ricavi/entrate» della pratica e ricorda che i PDF vanno convertiti in PDF/A e firmati digitalmente.
 
 Finché l'esercizio è aperto, anteprima, PDF ed Excel portano la scritta **PROVVISORIO**: il rendiconto diventa
 definitivo quando chiudi l'esercizio. Accanto al modello consigliato il programma dice anche **quanto è sicuro il
@@ -173,7 +183,7 @@ no. **Stampa PDF** produce il documento da firmare.
 
 ## 10. Scadenze
 
-Le scadenze principali sono calcolate da sole: approvazione del bilancio, deposito al RUNTS entro il 30 giugno,
+Le scadenze principali sono calcolate da sole: approvazione del bilancio, deposito al RUNTS entro 180 giorni dalla chiusura dell'esercizio,
 rendiconto del 5 per mille, rinnovo delle polizze, fine del mandato delle cariche (indicalo nel riquadro a destra),
 scadenza delle quote. Puoi aggiungerne altre, anche ripetute ogni anno. Spunta la casella quando una scadenza è
 fatta. Le prossime tre compaiono anche nella Home.

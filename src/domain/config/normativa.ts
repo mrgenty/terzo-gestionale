@@ -49,10 +49,15 @@ export const FONTI = {
   dm2026: 'DM Lavoro 18 febbraio 2026 (G.U. n. 67 del 21/03/2026) – Modello E',
   circ6_2026: 'Circolare Ministero del Lavoro n. 6 del 17 aprile 2026',
   circ6_2024: 'Circolare Ministero del Lavoro n. 6 del 9 agosto 2024',
-  dataConsultazione: '2026-10-14',
+  dd249_2026: "Decreto direttoriale Lavoro n. 249 dell'8 ottobre 2026 – allegati tecnici RUNTS",
+  dataConsultazione: '2026-12-04',
 } as const;
 
-/** Scadenza ordinaria per il deposito del bilancio al RUNTS (art. 48 c. 3 CTS). */
-export const DEPOSITO_RUNTS = { mese: 6, giorno: 30 } as const;
+/**
+ * Deposito del bilancio al RUNTS: entro 180 giorni dalla chiusura dell'esercizio
+ * (art. 48 c. 3 CTS come modificato dall'art. 4 c. 1 lett. l) L. 104/2024; Circ. 6/2024 § E).
+ * Fino al 2/8/2024 il termine era il 30 giugno di ogni anno.
+ */
+export const GIORNI_DEPOSITO_RUNTS = 180;
 /** Approvazione del bilancio: entro 4 mesi dalla chiusura dell'esercizio (prassi statutaria, configurabile). */
 export const MESI_APPROVAZIONE_BILANCIO = 4;

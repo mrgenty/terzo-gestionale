@@ -166,6 +166,13 @@ export const ETICHETTE_D = {
   figurativiVoci: ['1) da attività di interesse generale', '2) da attività diverse'],
   notaFigurativi:
     'Costi e proventi figurativi: inserimento facoltativo. Quanto esposto nel presente prospetto non deve essere stato inserito nel rendiconto per cassa.',
+  // riquadri in calce al Mod. D (DM 5/3/2020, All. 1; testo identico nel Mod. E)
+  annotazione13Titolo: "ANNOTAZIONE PREVISTA DALL'ARTICOLO 13, COMMA 6 DEL D.LGS. 117/2017 E S.M.I.",
+  annotazione13Testo:
+    "L'ente deve documentare il carattere secondario e strumentale delle attività di cui all'articolo 6 del d.lgs 117/2017 e s.m.i.",
+  rendiconto48Titolo: "RENDICONTO PREVISTO DALL'ARTICOLO 48, COMMA 3 DEL D.LGS. 117/2017 E S.M.I.",
+  rendiconto48Testo:
+    "L'ente deve inserire un rendiconto specifico, dal quale devono risultare, anche a mezzo di una relazione illustrativa, in modo chiaro e trasparente, anche le entrate e le spese relative a ciascuna delle celebrazioni, ricorrenze o campagne di sensibilizzazione effettuate occasionalmente di cui all'articolo 79, comma 4, lettera a) del d.lgs. 117/2017 e s.m.i., ai sensi dell'art. 87, comma 6 dello stesso.",
   colonnaCorrente: 'Es.t',
   colonnaPrecedente: 'Es.t-1',
 } as const;

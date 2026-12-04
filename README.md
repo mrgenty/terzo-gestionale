@@ -115,7 +115,7 @@ docs/              manuale, screenshot, esempi
 - **La normativa è un dato**: soglie, date e scelte interpretative stanno in `src/domain/config/normativa.ts`;
   gli schemi dei Modelli D ed E in `src/domain/config/`. Cambiano senza toccare interfaccia e prima nota.
 
-## Fonti normative (consultate il 14/10/2026)
+## Fonti normative (consultate il 4/12/2026)
 
 - D.Lgs. 117/2017 (Codice del Terzo settore), art. 13, testo vigente – normattiva.it;
 - DM Ministero del Lavoro 5 marzo 2020, G.U. n. 102 del 18/04/2020, Allegato 1 (Modelli A, B, C, D) – gazzettaufficiale.it e lavoro.gov.it;
@@ -141,8 +141,7 @@ Le diciture dei Modelli D ed E sono state verificate riga per riga anche sul ren
   tra cassa e competenza (esercizio precedente); applicato anche al Mod. E, configurabile.
 - **Enti con personalità giuridica sotto 60.000 €** dopo il 21/03/2026: per prudenza il Mod. D non è indicato
   come ammesso (configurabile).
-- **Deposito RUNTS per esercizi non solari** e **termine di approvazione** (4 mesi, configurabile): da verificare
-  con lo statuto.
+- **Termine di approvazione del bilancio** (4 mesi, configurabile): dipende dallo statuto.
 - Le note ministeriali del 2026 diverse dalla Circ. 6/2026 sono state valutate solo dal titolo.
 - **5 per mille sotto i 20.000 €**: la pubblicazione sul sito non è proposta come scadenza (il Ministero la
   limita ai contributi da 20.000 €, la legge non pone soglie). Le scadenze partono dalla data di percezione
@@ -156,6 +155,15 @@ Se conosci la risposta a uno di questi punti, con la fonte, apri una [issue](htt
 ## Limiti noti
 
 - Non genera i Modelli A, B, C (bilancio per competenza), il bilancio sociale, la fatturazione elettronica.
+- **Fiscalità fuori perimetro.** Dal periodo d'imposta 2026 si applica il Titolo X del CTS (regime forfetario
+  dell'art. 86 per ODV e APS fino a 85.000 € di ricavi commerciali, D.Lgs. 186/2025); il passaggio delle
+  associazioni dal regime IVA di esclusione a quello di esenzione è rinviato al 1/1/2036. Il programma non
+  distingue le attività commerciali da quelle non commerciali (art. 79), non tiene la contabilità separata
+  dell'art. 87 c. 4, non gestisce IVA, fatture elettroniche, corrispettivi telematici e dichiarazioni fiscali:
+  per questo serve un consulente.
+- Non calcola i limiti dei rimborsi autocertificati ai volontari (10 € al giorno e 150 € al mese, art. 17 c. 4
+  CTS), non gestisce i volontari occasionali, il libro dell'organo di controllo né le soglie degli artt. 30-31.
+- I PDF non sono in formato PDF/A: per il deposito al RUNTS vanno convertiti e firmati digitalmente.
 - 5 per mille da 20.000 €: il rendiconto si compila sulla piattaforma ministeriale; il programma prepara i dati,
   non trasmette nulla.
 - I documenti archiviati hanno un limite di 10 MB ciascuno; restano nel file dell'ente, che quindi cresce.

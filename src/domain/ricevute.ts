@@ -92,6 +92,9 @@ export function contenutoRicevuta(
   paragrafi.push(
     "L'ente dichiara di essere un ente del Terzo settore e che l'erogazione può beneficiare delle agevolazioni previste dall'art. 83 del D.Lgs. 3 luglio 2017, n. 117, nei limiti e alle condizioni di legge.",
   );
+  paragrafi.push(
+    "Documento esente dall'imposta di bollo ai sensi dell'art. 82, comma 5, del D.Lgs. 3 luglio 2017, n. 117.",
+  );
   const dettagli: [string, string][] = [
     ["Data dell'erogazione", formatData(d.data)],
     ['Importo', formatEuro(d.importo)],

@@ -57,7 +57,7 @@ Sul primo punto all'ordine del giorno il Presidente illustra il rendiconto per c
 Dopo ampia discussione l'assemblea, con voti favorevoli n. [ ], contrari n. [ ], astenuti n. [ ],
 
 DELIBERA
-di approvare il rendiconto per cassa dell'esercizio {{esercizio}} e di dare mandato al Presidente di provvedere al deposito presso il Registro unico nazionale del Terzo settore entro il 30 giugno.
+di approvare il rendiconto per cassa dell'esercizio {{esercizio}} e di dare mandato al Presidente di provvedere al deposito presso il Registro unico nazionale del Terzo settore entro 180 giorni dalla chiusura dell'esercizio (art. 48 c. 3 CTS).
 
 Non essendovi altro da deliberare, l'assemblea è chiusa alle ore [ora].
 

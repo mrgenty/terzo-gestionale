@@ -4,6 +4,7 @@
  * tutti i moduli e le classifica: le anomalie "bloccanti" impediscono la chiusura, gli "avvisi" no.
  */
 import { avvisoScelta } from '@/domain/ammissibilita';
+import { formatQuota, verificaAttivitaDiverse } from '@/domain/attivitaDiverse';
 import { controlli5x1000 } from '@/domain/cinquePerMille';
 import { controlliRaccolte } from '@/domain/raccolte';
 import { morosi } from '@/domain/soci';
@@ -288,11 +289,27 @@ export async function controlliChiusura(
   }
   const attivitaDiverse = analisi.corrente.colonna.sezioni.B;
   if (attivitaDiverse.entrate || attivitaDiverse.uscite) {
+    const test = verificaAttivitaDiverse(analisi.corrente.colonna);
     rendiconto.push({
       chiave: 'art6',
       gravita: 'avviso',
       messaggio:
-        'Ci sono attività diverse (sezione B): documenta il loro carattere secondario e strumentale (art. 13 c. 6 CTS)',
+        test && !test.secondarie
+          ? 'I ricavi delle attività diverse superano sia il 30% delle entrate sia il 66% dei costi (DM 107/2021): non risultano secondarie'
+          : 'Ci sono attività diverse (sezione B): documenta il loro carattere secondario e strumentale nella nota in calce (art. 13 c. 6 CTS)',
+      dettaglio: test
+        ? `Ricavi ${formatEuro(test.ricavi)}: ${formatQuota(test.quotaEntrate)} delle entrate complessive (limite 30%), ${formatQuota(test.quotaCosti)} dei costi complessivi con i figurativi (limite 66%). Basta rispettare uno dei due limiti.`
+        : undefined,
+      link: '/rendiconti',
+    });
+  }
+
+  if (analisi.corrente.colonna.totaleEntrateGestione > 100_000_00) {
+    rendiconto.push({
+      chiave: 'art14',
+      gravita: 'avviso',
+      messaggio:
+        'Entrate oltre 100.000 €: pubblica ogni anno sul sito i compensi di organi di amministrazione e controllo, dirigenti e associati (art. 14 c. 2 CTS)',
       link: '/rendiconti',
     });
   }

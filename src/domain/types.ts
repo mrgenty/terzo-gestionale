@@ -180,6 +180,8 @@ export interface PagamentoQuota {
 
 export interface Volontario {
   id: number;
+  /** Numero di iscrizione progressivo nel registro: assegnato una volta, non cambia più. */
+  numero: number;
   personaId: number;
   socioId: number | null;
   dataInizio: DataISO;
@@ -192,15 +194,27 @@ export interface Volontario {
 }
 
 export type TipoDonazione = 'denaro' | 'beni';
-export type MetodoPagamento = 'bonifico' | 'carta' | 'assegno' | 'bollettino' | 'contanti' | 'altro';
+export type MetodoPagamento =
+  | 'bonifico'
+  | 'carta'
+  | 'assegno'
+  | 'bollettino'
+  | 'elettronico'
+  | 'contanti'
+  | 'altro';
 
 export const METODI_PAGAMENTO: { valore: MetodoPagamento; etichetta: string; tracciabile: boolean }[] = [
   { valore: 'bonifico', etichetta: 'Bonifico bancario o postale', tracciabile: true },
   { valore: 'carta', etichetta: 'Carta di debito, credito o prepagata', tracciabile: true },
   { valore: 'assegno', etichetta: 'Assegno bancario o circolare', tracciabile: true },
   { valore: 'bollettino', etichetta: 'Bollettino postale', tracciabile: true },
+  {
+    valore: 'elettronico',
+    etichetta: 'PayPal, Satispay o altro pagamento elettronico tracciabile',
+    tracciabile: true,
+  },
   { valore: 'contanti', etichetta: 'Contanti', tracciabile: false },
-  { valore: 'altro', etichetta: 'Altro', tracciabile: false },
+  { valore: 'altro', etichetta: 'Altro (non tracciabile)', tracciabile: false },
 ];
 
 export interface Donazione {

@@ -133,16 +133,34 @@ jobs:
           Set-Content -LiteralPath $file -Value $config -Encoding utf8
           npx tauri build --config $file
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Tauri signs the installers and the copy of the app executable it puts inside each of them
+      # (target/release/*.exe stays unsigned): check the installers and the extracted executables.
       - name: Verify signatures
         shell: pwsh
         run: |
-          $file = @(Get-Item src-tauri/target/release/*.exe) +
-            @(Get-ChildItem src-tauri/target/release/bundle -Recurse -Include *.exe, *.msi)
-          if ($file.Count -lt 3) { Write-Output "::error::Expected the app and two installers, found $($file.Count) files."; exit 1 }
+          $installatori = @(Get-ChildItem src-tauri/target/release/bundle/msi/*.msi) +
+            @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe)
+          if ($installatori.Count -ne 2) { Write-Output "::error::Expected one MSI and one NSIS installer, found $($installatori.Count)."; exit 1 }
+          $estratti = Join-Path $env:RUNNER_TEMP 'verifica-firme'
+          $interni = @()
+          foreach ($i in $installatori) {
+            $dir = Join-Path $estratti $i.BaseName
+            if ($i.Extension -eq '.msi') {
+              $p = Start-Process msiexec.exe -ArgumentList '/a', "`"$($i.FullName)`"", '/qn', "TARGETDIR=`"$dir`"" -Wait -PassThru
+              if ($p.ExitCode -ne 0) { Write-Output "::error::Cannot extract $($i.Name) (msiexec $($p.ExitCode))."; exit 1 }
+            } else {
+              7z x $i.FullName "-o$dir" -y | Out-Null
+              if ($LASTEXITCODE -ne 0) { Write-Output "::error::Cannot extract $($i.Name) (7z $LASTEXITCODE)."; exit 1 }
+            }
+            # the app executable (the NSIS uninstaller is written at install time and is not in the archive)
+            $app = @(Get-ChildItem $dir -Recurse -Filter *.exe | Where-Object { $_.Name -notmatch '^uninstall' -and $_.DirectoryName -notmatch '\$PLUGINSDIR' })
+            if ($app.Count -lt 1) { Write-Output "::error::No app executable found inside $($i.Name)."; exit 1 }
+            $interni += $app
+          }
           $errori = 0
-          foreach ($f in $file) {
+          foreach ($f in @($installatori) + $interni) {
             $s = Get-AuthenticodeSignature -LiteralPath $f.FullName
-            Write-Output "$($s.Status)  $($f.Name)  $($s.SignerCertificate.Subject)"
+            Write-Output "$($s.Status)  $($f.FullName.Replace($estratti, '[estratto]'))  $($s.SignerCertificate.Subject)"
             if ($s.Status -ne 'Valid' -or -not $s.TimeStamperCertificate) { $errori++ }
           }
           if ($errori) { Write-Output "::error::$errori file(s) not validly signed and timestamped."; exit 1 }

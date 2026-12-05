@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "terzo-gestionale-cloud",
-      "database_id": "DA_IMPOSTARE",
+      "database_id": "4d728ecf-55b5-494c-9f76-b36a54bebdf7",
       "migrations_dir": "migrations"
     }
   ],

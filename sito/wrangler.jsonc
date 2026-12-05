@@ -3,9 +3,9 @@
 {
   "name": "terzo-gestionale-sito",
   "compatibility_date": "2026-12-01",
-  // Dominio personalizzato: togli il commento solo quando vuoi collegare il dominio
-  // (al deploy Cloudflare crea il record DNS di terzogestionale.app).
-  // "routes": [{ "pattern": "terzogestionale.app", "custom_domain": true }],
+  // Dominio personalizzato: al deploy Cloudflare crea il record DNS e il certificato
+  // di terzogestionale.app (zona dell'account Cloudflare del progetto).
+  "routes": [{ "pattern": "terzogestionale.app", "custom_domain": true }],
   "assets": {
     "directory": "./public",
     // /privacy serve privacy.html; gli indirizzi inesistenti mostrano 404.html con stato 404.

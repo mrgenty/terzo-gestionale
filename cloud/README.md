@@ -85,6 +85,8 @@ Tutte le richieste e le risposte sono JSON. I campi binari sono in base64 standa
 
 Account e dispositivo nascono solo con un invito valido, non scaduto e non usato. Se l'invito indica un indirizzo,
 vale solo per quello. Invito e account cambiano nella stessa transazione; l'invito resta consumato anche se l'account viene eliminato.
+Un indirizzo già registrato riceve la stessa risposta di un invito non valido (403 `invito_non_valido`): la
+registrazione non rivela chi ha un account.
 
 ### Recupero
 
@@ -95,6 +97,10 @@ vale solo per quello. Invito e account cambiano nella stessa transazione; l'invi
 
 Cambio password e reimpostazione chiedono le nuove `chiavePrincipale` di **tutti** gli enti dell'account. Cambiare
 la chiave principale renderebbe inutilizzabili quelle vecchie.
+
+Nella reimpostazione il server verifica prima le prove ricevute e solo dopo controlla che l'elenco sia completo.
+Finché non c'è almeno una prova valida risponde sempre 403 `recupero_negato`: non rivela se l'indirizzo ha un
+account né quanti enti ha.
 
 Le chiavi dell'account hanno una **generazione**, che cambia a ogni rotazione:
 - la rotazione riesce solo se gli enti dell'account sono ancora quelli elencati, altrimenti risponde 409

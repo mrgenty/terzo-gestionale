@@ -143,6 +143,20 @@ describe('recupero', () => {
     ).toBe(200);
   });
 
+  it('senza una prova valida la risposta non rivela se l’account esiste né quanti enti ha', async () => {
+    const u = await registra();
+    await nuovoEnte(u, b64(32));
+    await nuovoEnte(u, b64(32));
+    const conEnti = (email: string, enti: unknown[]) =>
+      api('POST', '/v1/recupero/reimposta', { email, nuovaSale: b64(16), nuovaChiaveAccesso: b64(32), enti });
+    const voce = () => ({ ente: 'ente_inesistente0000000', prova: b64(32), chiavePrincipale: b64(72) });
+    for (const email of [u.email, 'sconosciuto@example.org'])
+      for (const enti of [[voce()], [voce(), voce()].map((v, i) => ({ ...v, ente: `${v.ente}${i}` }))]) {
+        const r = await conEnti(email, enti);
+        expect(r).toMatchObject({ stato: 403, dati: { errore: 'recupero_negato' } });
+      }
+  });
+
   it('nega il recupero per indirizzi sconosciuti o account senza enti', async () => {
     const u = await registra();
     for (const email of [u.email, 'sconosciuto@example.org'])

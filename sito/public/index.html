@@ -13,7 +13,7 @@
     <link rel="canonical" href="https://terzogestionale.app/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/stile.css?v=5" />
+    <link rel="stylesheet" href="/assets/stile.css?v=6" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="it_IT" />
     <meta property="og:title" content="Terzo Gestionale" />
@@ -24,7 +24,7 @@
     <meta property="og:url" content="https://terzogestionale.app/" />
     <meta property="og:image" content="https://terzogestionale.app/img/home-chiaro.webp" />
     <script src="/assets/menu.js" defer></script>
-    <script src="/assets/modulo.js" defer></script>
+    <script src="/assets/modulo.js?v=2" defer></script>
     <script src="/assets/sito.js" defer></script>
   </head>
   <body>
@@ -390,24 +390,15 @@
               <p>«Scarica dal cloud» direttamente dalla schermata di avvio del programma.</p>
             </li>
           </ul>
-          <div id="accesso-anticipato" class="beta rivela">
-            <div class="beta-invito">
-              <p class="beta-etichetta">Accesso anticipato</p>
-              <h3>Entra nella beta del cloud</h3>
-              <p>
-                Stiamo aprendo il cloud alle associazioni un po' alla volta. Raccontaci chi siete: ti scriviamo noi,
-                di persona, quando c'è posto.
-              </p>
-              <ul class="beta-vantaggi">
-                <li>Gratuito per tutta la beta</li>
-                <li>Cifrato end-to-end sul tuo PC</li>
-                <li>Torni offline quando vuoi, senza perdere nulla</li>
-                <li>Niente newsletter, niente pubblicità</li>
-              </ul>
-              <button class="beta-apri" type="button" aria-expanded="false" aria-controls="modulo-accesso" hidden>
-                Richiedi l'accesso anticipato <span aria-hidden="true">→</span>
-              </button>
-            </div>
+          <div id="accesso-anticipato" class="accesso rivela">
+            <h3>Vuoi provarlo?</h3>
+            <p>
+              Stiamo aprendo il cloud alle associazioni un po' alla volta. Raccontaci chi siete: ti scriviamo noi, di
+              persona, quando c'è posto. Gratuito per tutta la beta; niente newsletter, niente pubblicità.
+            </p>
+            <button class="bottone apri-modulo" type="button" aria-expanded="false" aria-controls="modulo-accesso" hidden>
+              Richiedi l'accesso anticipato <span aria-hidden="true">→</span>
+            </button>
 
             <form class="modulo" id="modulo-accesso" method="post" action="/accesso-anticipato">
               <fieldset>

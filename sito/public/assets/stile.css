@@ -751,101 +751,24 @@ main > section.racconto {
 
 /* Modulo di richiesta di accesso anticipato al cloud */
 
-.beta {
+.accesso {
   margin-top: 3rem;
-  display: grid;
-  border-radius: 1.5rem;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--primario) 28%, var(--bordo));
-  background: var(--superficie);
-  box-shadow:
-    0 30px 80px -40px color-mix(in srgb, var(--primario) 55%, transparent),
-    0 2px 6px -2px rgb(0 0 0 / 0.08);
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--bordo);
 }
 
-@media (min-width: 60rem) {
-  .beta {
-    grid-template-columns: 5fr 7fr;
-  }
-}
-
-.beta-invito {
-  position: relative;
-  overflow: hidden;
-  padding: 2.5rem 2.25rem;
-  color: #fff7f1;
-  background:
-    radial-gradient(120% 80% at 0% 0%, rgb(255 255 255 / 0.18), transparent 55%),
-    radial-gradient(90% 70% at 100% 100%, rgb(0 0 0 / 0.28), transparent 60%),
-    linear-gradient(150deg, #cf5c2c, #8a3113);
-}
-
-.beta-invito::after {
-  content: '';
-  position: absolute;
-  right: -5rem;
-  bottom: -5rem;
-  width: 16rem;
-  height: 16rem;
-  border-radius: 50%;
-  border: 1.75rem solid rgb(255 255 255 / 0.07);
-  pointer-events: none;
-}
-
-.beta-etichetta {
-  display: inline-block;
-  margin: 0 0 1.25rem;
-  padding: 0.25rem 0.8rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.16);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.beta-invito h3 {
-  font-size: clamp(1.875rem, 3.2vw, 2.5rem);
-  font-weight: 780;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-}
-
-.beta-invito p {
-  color: rgb(255 247 241 / 0.86);
-}
-
-.sezione-cloud .beta-vantaggi {
-  list-style: none;
-  margin: 2rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 0.8rem;
-}
-
-.sezione-cloud .beta-vantaggi li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0;
-  font-weight: 560;
-}
-
-.beta-vantaggi li::before {
-  content: '✓';
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.2);
-  font-size: 0.8rem;
-  font-weight: 800;
+.accesso > p {
+  max-width: 46rem;
+  color: var(--testo-tenue);
 }
 
 .modulo {
-  padding: 2.5rem 2.25rem;
+  max-width: 52rem;
+  margin-top: 1.5rem;
+  padding: 2rem 2rem 1.5rem;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
 }
 
 .modulo fieldset {
@@ -1086,13 +1009,8 @@ main > section.racconto {
     grid-template-columns: 1fr;
   }
 
-  .beta {
-    border-radius: 1.25rem;
-  }
-
-  .beta-invito,
   .modulo {
-    padding: 2rem 1.35rem;
+    padding: 1.5rem 1.25rem 1rem;
   }
 }
 
@@ -1311,75 +1229,23 @@ main > section.racconto {
 
 /* Modulo di accesso anticipato chiuso finché non lo si apre */
 
-.beta-apri {
+.apri-modulo {
   display: none;
-}
-
-.beta.modulo-js .beta-apri {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 2rem;
-  min-height: 3rem;
-  padding: 0.75rem 1.5rem;
-  border: 0;
-  border-radius: 999px;
-  background: #fff7f1;
-  color: #8a3113;
   font: inherit;
-  font-weight: 700;
-  white-space: nowrap;
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.5);
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
 }
 
-.beta.modulo-js .beta-apri:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 14px 28px -12px rgb(0 0 0 / 0.55);
+.modulo-js.chiuso .apri-modulo {
+  display: inline-flex;
 }
 
-.beta.modulo-js .beta-apri:focus-visible {
-  outline: 3px solid #fff7f1;
-  outline-offset: 3px;
-}
-
-.beta.modulo-js:not(.chiuso) .beta-apri {
-  display: none;
-}
-
-@media (min-width: 60rem) {
-  .beta.chiuso {
-    grid-template-columns: 1fr;
-  }
-
-  .beta.chiuso .beta-invito {
-    padding: 3rem;
-  }
-
-  .beta.chiuso .beta-vantaggi {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: 44rem;
-  }
-}
-
-@media (max-width: 40rem) {
-  .beta.modulo-js .beta-apri {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-.beta.modulo-js:not(.chiuso) .modulo {
+.modulo-js:not(.chiuso) .modulo {
   animation: entra 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .beta.modulo-js:not(.chiuso) .modulo {
+  .modulo-js:not(.chiuso) .modulo {
     animation: none;
   }
 }

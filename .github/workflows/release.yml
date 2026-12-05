@@ -254,5 +254,5 @@ jobs:
           else
             gh release create "$TAG" release/* --draft --prerelease --verify-tag \
               --title "Terzo Gestionale $TAG" \
-              --notes "Vedi il CHANGELOG per le novità. Versione alpha: fai backup frequenti. Gli installatori Windows sono firmati (Azure Artifact Signing). Verifica i file con SHA256SUMS.txt e con: gh attestation verify <file> --repo $GH_REPO"
+              --notes "Vedi il CHANGELOG per le novità. Versione beta: fai backup frequenti. Gli installatori Windows sono firmati (Azure Artifact Signing). Verifica i file con SHA256SUMS.txt e con: gh attestation verify <file> --repo $GH_REPO"
           fi

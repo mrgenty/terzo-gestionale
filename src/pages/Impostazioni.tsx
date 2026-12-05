@@ -70,11 +70,14 @@ import { MODULI_PREDEFINITI, type ModuliEnte } from '@/data/repo/gestione';
 import { useTema, useZoom, ZOOM_MAX, ZOOM_MIN } from '@/app/preferenze';
 
 export function Impostazioni() {
-  const [parametri] = useSearchParams();
+  // scheda nell'indirizzo: i link (per esempio dalle notifiche di aggiornamento) la cambiano anche
+  // con la pagina già aperta, e il cambio a mano aggiorna l'indirizzo
+  const [parametri, setParametri] = useSearchParams();
+  const scheda = parametri.get('scheda') ?? 'ente';
   return (
     <div className="max-w-5xl">
       <PageHeader titolo="Impostazioni" descrizione="Dati dell'ente, conti, esercizi e preferenze" />
-      <Tabs defaultValue={parametri.get('scheda') ?? 'ente'}>
+      <Tabs value={scheda} onValueChange={(v) => setParametri({ scheda: v }, { replace: true })}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="ente">
             <Building2 /> Ente

@@ -131,7 +131,7 @@ export function SchedaAggiornamenti() {
     if (!daRipristinare) return;
     const { punto, tornaIndietro } = daRipristinare;
     try {
-      const { ripristinati, mancanti } = await ripristinaPunto(punto, aperto);
+      const { ripristinati, mancanti } = await ripristinaPunto(punto, aperto, riapri);
       if (mancanti.length)
         toast.warning(`Non più presenti in elenco, non ripristinati: ${mancanti.join(', ')}`, {
           duration: 15000,

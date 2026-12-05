@@ -40,5 +40,11 @@
       "nsis": { "languages": ["Italian"], "displayLanguageSelector": false }
     }
   },
-  "plugins": {}
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg3REUzOTU3MTQ2QzVBNzAKUldSd1dtd1VWem5laHk3azdGa0JwY0hFZHpValZaeGc1N2xtak5KckdLWk83MHVqTlk4elNEZ2kK",
+      "endpoints": ["https://github.com/mrgenty/terzo-gestionale/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
 }

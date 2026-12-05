@@ -226,6 +226,12 @@ sostituire i dati, salva comunque una copia di quelli attuali.
 **Password dell'ente**: dalla stessa pagina puoi impostare una password che viene chiesta all'apertura dell'ente.
 Non cifra il file: per una protezione completa attiva la cifratura del disco del computer.
 
+**Aggiornare il programma**: in *Impostazioni › Aggiornamenti* premi **Cerca aggiornamenti** e poi **Aggiorna in
+sicurezza**. Prima di installare, il programma crea un **punto di ripristino** con una copia di tutti gli enti del
+computer e la controlla; solo se è tutto a posto installa la nuova versione e si riavvia. Se qualcosa non ti
+convince, dalla stessa scheda puoi **ripristinare** un punto oppure **tornare alla versione precedente**. Il
+programma controlla da solo se ci sono novità (al massimo una volta al giorno): puoi disattivarlo.
+
 ## 13. Importare da Excel
 
 Se tenevi soci o movimenti in un foglio Excel o CSV:

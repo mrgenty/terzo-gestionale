@@ -7,6 +7,10 @@ Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le 
 
 Aggiorna lo schema del database alla versione 4: all'apertura viene fatto prima un backup verificato.
 
+### Corretto
+
+- La scheda Informazioni mostra la versione installata (prima indicava sempre 0.1.0).
+
 ### Corretto (normativa)
 
 - **Deposito del bilancio al RUNTS entro 180 giorni dalla chiusura dell'esercizio**, non più entro il 30 giugno
@@ -21,6 +25,11 @@ Aggiorna lo schema del database alla versione 4: all'apertura viene fatto prima 
 
 ### Aggiunto
 
+- **Aggiornamenti integrati** (Impostazioni › Aggiornamenti): il programma scarica la nuova versione, ne verifica
+  la firma e, prima di installarla, crea un **punto di ripristino** di tutti gli enti del computer, rilegge le
+  copie e ne controlla integrità e impronte; se qualcosa non va non installa nulla. Dai punti di ripristino si
+  possono ripristinare gli archivi o tornare alla versione precedente. Controllo automatico all'avvio (al massimo
+  una volta al giorno, disattivabile). Configurazione per chi pubblica le versioni: docs/AGGIORNAMENTI.md.
 - Test del DM 107/2021 sulle attività diverse (30% delle entrate o 66% dei costi, figurativi compresi) nei
   controlli di chiusura e nelle note in calce, con testo proposto per l'annotazione.
 - Riquadro «Deposito al RUNTS» nel rendiconto: scadenza, valore del campo «Totale ricavi/entrate» (intero

@@ -6,6 +6,10 @@
 //! (usa un pool di connessioni e ogni chiamata può finire su una connessione diversa), quindi
 //! le scritture che devono avvenire "tutte o nessuna" passano da qui, su un'unica connessione,
 //! con rollback automatico in caso di errore.
+//!
+//! Aggiornamenti (solo desktop): tauri-plugin-updater scarica il nuovo installatore e ne verifica
+//! la firma con la chiave pubblica di tauri.conf.json; il frontend crea prima un punto di
+//! ripristino verificato di tutti gli enti (src/app/aggiornamenti.ts).
 
 use serde::Deserialize;
 use serde_json::Value as JsonValue;
@@ -61,15 +65,35 @@ async fn esegui_transazione(
     tx.commit().await.map_err(|e| e.to_string())
 }
 
+/// Segnaposto della chiave pubblica finché non viene generata la coppia di chiavi di firma.
+const CHIAVE_DA_IMPOSTARE: &str = "DA_IMPOSTARE";
+
+/// Vero se questa build ha una chiave pubblica per verificare gli aggiornamenti.
+#[tauri::command]
+fn aggiornamenti_configurati(app: tauri::AppHandle) -> bool {
+    app.config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|c| c.get("pubkey"))
+        .and_then(|v| v.as_str())
+        .is_some_and(|k| !k.trim().is_empty() && !k.starts_with(CHIAVE_DA_IMPOSTARE))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
-        .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![esegui_transazione])
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+    builder
+        .invoke_handler(tauri::generate_handler![esegui_transazione, aggiornamenti_configurati])
         .run(tauri::generate_context!())
         .expect("errore durante l'avvio di Terzo Gestionale");
 }

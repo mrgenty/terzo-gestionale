@@ -23,6 +23,8 @@
     "fs:allow-remove",
     "fs:allow-exists",
     "fs:allow-stat",
+    "updater:default",
+    "process:allow-restart",
     {
       "identifier": "fs:scope",
       "allow": [
@@ -35,6 +37,10 @@
     {
       "identifier": "opener:allow-open-path",
       "allow": [{ "path": "$APPCONFIG/**" }, { "path": "$DOCUMENT/**" }]
+    },
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://github.com/mrgenty/terzo-gestionale/releases/*" }]
     }
   ]
 }

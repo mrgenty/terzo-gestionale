@@ -14,6 +14,7 @@ import type { Ente, Esercizio } from '@/domain/types';
 import { TooltipProvider } from '@/ui/overlay';
 import { ContestoApp, messaggioErrore, type StatoApp } from './stato';
 import { eseguiBackup, impostazioniBackup } from './backup';
+import { controlloAllAvvio, esitoAggiornamentoPrecedente } from './aggiornamenti';
 import { preferenza } from './preferenze';
 import { SelezioneEnte, BloccoPassword, Caricamento } from './Avvio';
 import { PrimoAvvio } from './PrimoAvvio';
@@ -68,10 +69,39 @@ function esercizioPredefinito(voce: VoceEnte, esercizi: Esercizio[]): number {
     .id;
 }
 
+const vaiAdAggiornamenti = () => {
+  window.location.hash = '#/impostazioni?scheda=aggiornamenti';
+};
+
+/** Esito dell'aggiornamento della sessione precedente e controllo giornaliero di nuove versioni. */
+async function notificaAggiornamenti() {
+  const precedente = await esitoAggiornamentoPrecedente();
+  if (precedente?.riuscito)
+    toast.success(`Aggiornamento alla versione ${precedente.a} completato`, {
+      description: 'Prima di installarlo è stato creato un punto di ripristino di tutti gli enti.',
+      action: { label: 'Punti di ripristino', onClick: vaiAdAggiornamenti },
+      duration: 12000,
+    });
+  else if (precedente)
+    toast.warning(`L'aggiornamento alla versione ${precedente.a} non risulta installato`, {
+      description: 'I dati non sono stati modificati. Puoi riprovare da Impostazioni › Aggiornamenti.',
+      action: { label: 'Apri', onClick: vaiAdAggiornamenti },
+      duration: 15000,
+    });
+  const controllo = await controlloAllAvvio();
+  if (controllo?.stato === 'disponibile')
+    toast.info(`È disponibile la versione ${controllo.versione}`, {
+      description: "L'installazione crea prima un punto di ripristino verificato di tutti gli enti.",
+      action: { label: 'Vedi', onClick: vaiAdAggiornamenti },
+      duration: 15000,
+    });
+}
+
 function Avvio() {
   const [fase, setFase] = React.useState<Fase>({ tipo: 'caricamento' });
   const [esercizioId, setEsercizioId] = React.useState<number | null>(null);
   const backupFatto = React.useRef(new Set<string>());
+  const aggiornamentiControllati = React.useRef(false);
 
   const mostraSelezione = React.useCallback(async () => {
     const enti = await piattaforma.elencoEnti();
@@ -94,6 +124,10 @@ function Avvio() {
     preferenza.scrivi('ultimoEnte', voce.id);
     setEsercizioId(esercizioPredefinito(voce, esercizi));
     setFase({ tipo: 'pronto', voce, db, ente, esercizi });
+    if (!aggiornamentiControllati.current) {
+      aggiornamentiControllati.current = true;
+      void notificaAggiornamenti();
+    }
     if (!backupFatto.current.has(voce.id) && (await impostazioniBackup(db)).automatico) {
       backupFatto.current.add(voce.id);
       eseguiBackup(db, voce, ente.denominazione, 'apertura').catch((e) =>

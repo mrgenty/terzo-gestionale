@@ -13,7 +13,7 @@
     <link rel="canonical" href="https://terzogestionale.app/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/stile.css?v=3" />
+    <link rel="stylesheet" href="/assets/stile.css?v=4" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="it_IT" />
     <meta property="og:title" content="Terzo Gestionale" />
@@ -23,6 +23,7 @@
     />
     <meta property="og:url" content="https://terzogestionale.app/" />
     <meta property="og:image" content="https://terzogestionale.app/img/home-chiaro.webp" />
+    <script src="/assets/menu.js" defer></script>
     <script src="/assets/sito.js" defer></script>
   </head>
   <body>
@@ -34,7 +35,11 @@
           <img src="/favicon.svg" alt="" width="36" height="36" />
           <span>Terzo Gestionale</span>
         </a>
-        <nav class="menu" aria-label="Menu principale">
+        <button class="apri-menu" type="button" aria-expanded="false" aria-controls="menu-principale" hidden>
+          <span class="icona-menu" aria-hidden="true"><span></span></span>
+          <span class="visivamente-nascosto">Menu</span>
+        </button>
+        <nav class="menu" id="menu-principale" aria-label="Menu principale">
           <ul>
             <li><a href="#funzioni">Funzioni</a></li>
             <li><a href="#dati">I tuoi dati</a></li>

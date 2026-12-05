@@ -29,6 +29,9 @@ describe('trasferimento diretto', () => {
     expect(u.searchParams.get('X-Amz-Expires')).toMatch(/^(299|300)$/);
     expect(u.searchParams.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/);
     expect(t.url).not.toContain('segreto-s3-di-prova');
+    // solo creazione: l'intestazione è firmata, quindi R2 rifiuta un PUT che la omette o la cambia
+    expect(t.intestazioni['if-none-match']).toBe('*');
+    expect(u.searchParams.get('X-Amz-SignedHeaders')!.split(';')).toContain('if-none-match');
   });
 
   it('senza credenziali S3 non firma e non accetta indirizzi del Worker', async () => {

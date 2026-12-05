@@ -71,7 +71,7 @@ Tutte le richieste e le risposte sono JSON. I campi binari sono in base64 standa
 | `DELETE /v1/dispositivi/:id` 🔒 | — | rimuove il dispositivo e le sue sessioni |
 
 Account e dispositivo nascono solo con un invito valido, non scaduto e non usato. Se l'invito indica un indirizzo,
-vale solo per quello. Invito e account cambiano nella stessa transazione.
+vale solo per quello. Invito e account cambiano nella stessa transazione; l'invito resta consumato anche se l'account viene eliminato.
 
 ### Recupero
 
@@ -140,8 +140,13 @@ Altre regole:
 
 | Modalità (`TRASFERIMENTO`) | Come funziona |
 | --- | --- |
-| `worker` (predefinita) | `url` punta a `/v1/trasferimenti` del Worker, firmato con HMAC-SHA-256 su metodo, chiave dell'oggetto, dimensione e scadenza. Il Worker scrive o legge R2 tramite il binding. Dopo la conferma l'indirizzo non può più sovrascrivere il pacchetto |
+| `worker` (predefinita) | `url` punta a `/v1/trasferimenti` del Worker, firmato con HMAC-SHA-256 su metodo, chiave dell'oggetto, dimensione e scadenza. Il Worker scrive o legge R2 tramite il binding |
 | `diretto` | `url` è un URL firmato S3 di R2: il pacchetto non passa dal Worker. Servono credenziali S3 di R2 limitate al bucket |
+
+In entrambe le modalità il caricamento è **solo creazione** (`If-None-Match: *`, compresa tra le intestazioni
+firmate): un pacchetto già scritto non si può sostituire con lo stesso indirizzo, né prima né dopo la conferma,
+neppure con richieste contemporanee. Un secondo tentativo riceve 409 `gia_caricato` (in modalità `diretto`, 412
+da R2): per cambiare il pacchetto serve un nuovo `prepara`.
 
 ## Messa in servizio
 

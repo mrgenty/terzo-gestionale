@@ -15,7 +15,7 @@ CREATE TABLE inviti (
   email TEXT,                         -- se valorizzata, l'invito vale solo per questo indirizzo
   scade TEXT NOT NULL,
   usato_da TEXT REFERENCES account (id) ON DELETE SET NULL,
-  usato_il TEXT
+  usato_il TEXT                       -- valorizzato all'uso: resta anche se l'account viene eliminato
 );
 
 CREATE TABLE dispositivi (

@@ -250,6 +250,38 @@ describe('versioni: scrittura condizionale', () => {
     );
   });
 
+  it('un secondo caricamento con lo stesso indirizzo non sostituisce il pacchetto, neppure in contemporanea', async () => {
+    const { a, ente } = await dueDispositivi();
+    await acquisisci(a, ente);
+    const p = await api(
+      'POST',
+      `/v1/enti/${ente}/prepara`,
+      { epoca: 1, versioneBase: 0, dimensione: 10 },
+      a.token,
+    );
+    // due PUT in volo insieme: ne vince esattamente una
+    const [x, y] = await Promise.all([
+      trasferisci(p.dati.trasferimento, pacchetto(10, 1)),
+      trasferisci(p.dati.trasferimento, pacchetto(10, 2)),
+    ]);
+    expect([x.status, y.status].sort()).toEqual([200, 409]);
+    const vincitore = x.status === 200 ? 1 : 2;
+    // il caricamento è ancora atteso, ma il pacchetto scritto non cambia più
+    const r = await trasferisci(p.dati.trasferimento, pacchetto(10, 9));
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as { errore: string }).errore).toBe('gia_caricato');
+    await api(
+      'POST',
+      `/v1/enti/${ente}/conferma`,
+      { epoca: 1, versioneBase: 0, caricamento: p.dati.caricamento },
+      a.token,
+    );
+    const s = await api('GET', `/v1/enti/${ente}/versioni/1`, undefined, a.token);
+    expect(new Uint8Array(await (await trasferisci(s.dati.trasferimento)).arrayBuffer())).toEqual(
+      pacchetto(10, vincitore),
+    );
+  });
+
   it('i caricamenti scaduti vengono eliminati da R2', async () => {
     const { a, ente } = await dueDispositivi();
     await acquisisci(a, ente);

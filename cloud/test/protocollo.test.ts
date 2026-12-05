@@ -65,6 +65,20 @@ describe('registrazione con invito', () => {
     );
   });
 
+  it('un invito resta consumato anche dopo l’eliminazione dell’account', async () => {
+    const codice = await invito();
+    const c = await corpo(codice, 'eliminato@example.org');
+    const r = await api('POST', '/v1/registrazione', c);
+    expect(r.stato).toBe(201);
+    const del = await api('DELETE', '/v1/account', { chiaveAccesso: c.chiaveAccesso }, r.dati.token);
+    expect(del.stato).toBe(200);
+    for (const email of ['eliminato@example.org', 'altro-ancora@example.org'])
+      expect(await api('POST', '/v1/registrazione', await corpo(codice, email))).toMatchObject({
+        stato: 403,
+        dati: { errore: 'invito_non_valido' },
+      });
+  });
+
   it('valida i campi', async () => {
     const r = await api('POST', '/v1/registrazione', {
       ...(await corpo(await invito())),

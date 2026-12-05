@@ -102,11 +102,11 @@ export async function registrazione(req: Request, env: Env): Promise<Response> {
       env.DB.prepare(
         `INSERT INTO account (id, email, sale, impronta_accesso, creato)
          SELECT ?, ?, ?, ?, ? WHERE EXISTS (
-           SELECT 1 FROM inviti WHERE impronta = ? AND usato_da IS NULL AND scade > ? AND (email IS NULL OR email = ?)
+           SELECT 1 FROM inviti WHERE impronta = ? AND usato_il IS NULL AND scade > ? AND (email IS NULL OR email = ?)
          )`,
       ).bind(account, mail, sale, await impronta(chiave), adesso, impInvito, adesso, mail),
       env.DB.prepare(
-        'UPDATE inviti SET usato_da = ?, usato_il = ? WHERE impronta = ? AND usato_da IS NULL AND EXISTS (SELECT 1 FROM account WHERE id = ?)',
+        'UPDATE inviti SET usato_da = ?, usato_il = ? WHERE impronta = ? AND usato_il IS NULL AND EXISTS (SELECT 1 FROM account WHERE id = ?)',
       ).bind(account, adesso, impInvito, account),
       env.DB.prepare(
         'INSERT INTO dispositivi (id, account_id, etichetta, creato, ultimo_uso) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM account WHERE id = ?)',

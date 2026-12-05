@@ -47,13 +47,22 @@ function diretto(env: Env): AwsClient | null {
 
 export async function firmaTrasferimento(env: Env, origine: string, r: Richiesta): Promise<Trasferimento> {
   const intestazioni: Record<string, string> = {};
-  if (r.metodo === 'PUT') intestazioni['content-type'] = 'application/octet-stream';
+  if (r.metodo === 'PUT') {
+    intestazioni['content-type'] = 'application/octet-stream';
+    // solo creazione: un pacchetto già scritto (e magari già confermato) non si sovrascrive mai
+    intestazioni['if-none-match'] = '*';
+  }
   const aws = diretto(env);
   if (aws) {
     const secondi = Math.max(1, Math.floor((r.scade - Date.now()) / 1000));
     const url = new URL(`${env.R2_ENDPOINT!.replace(/\/$/, '')}/${env.R2_BUCKET}/${r.chiave}`);
     url.searchParams.set('X-Amz-Expires', String(secondi));
-    const firmata = await aws.sign(url.toString(), { method: r.metodo, aws: { signQuery: true } });
+    // if-none-match è tra le intestazioni firmate: R2 rifiuta la richiesta senza
+    const firmata = await aws.sign(url.toString(), {
+      method: r.metodo,
+      headers: intestazioni,
+      aws: { signQuery: true },
+    });
     return { metodo: r.metodo, url: firmata.url, scade: new Date(r.scade).toISOString(), intestazioni };
   }
   const url = new URL('/v1/trasferimenti', origine);

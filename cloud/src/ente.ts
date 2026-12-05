@@ -263,7 +263,10 @@ export class Ente extends DurableObject<Env> {
     const { t } = this.sql
       .exec<{
         t: number;
-      }>('SELECT COALESCE(SUM(dimensione), 0) AS t FROM (SELECT dimensione FROM versioni ORDER BY versione DESC LIMIT ?)', tenute)
+      }>(
+        'SELECT COALESCE(SUM(dimensione), 0) AS t FROM (SELECT dimensione FROM versioni ORDER BY versione DESC LIMIT ?)',
+        tenute,
+      )
       .one();
     return t + dimensione;
   }

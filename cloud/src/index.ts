@@ -110,10 +110,21 @@ async function caricaPacchetto(req: Request, env: Env, _p: string[], url: URL): 
       'dimensione_errata',
       'La dimensione del pacchetto non corrisponde a quella dichiarata.',
     );
-  // dopo la conferma (o l'annullamento) l'indirizzo non permette più di sovrascrivere il pacchetto
+  // dopo l'annullamento o la scadenza l'indirizzo non vale più
   if (!(await env.ENTE.getByName(enteDellaChiave(r.chiave)).caricamentoAtteso(r.chiave, r.dimensione!)))
     throw new ErroreApi(409, 'caricamento_sconosciuto', 'Caricamento non preparato, annullato o scaduto.');
-  await env.ARCHIVIO.put(r.chiave, req.body, { httpMetadata: { contentType: 'application/octet-stream' } });
+  // scrittura solo-creazione e atomica: un secondo caricamento con lo stesso indirizzo (anche in
+  // contemporanea, o dopo la conferma) non può sostituire il pacchetto già scritto
+  const scritto = await env.ARCHIVIO.put(r.chiave, req.body, {
+    onlyIf: new Headers({ 'if-none-match': '*' }),
+    httpMetadata: { contentType: 'application/octet-stream' },
+  });
+  if (!scritto)
+    throw new ErroreApi(
+      409,
+      'gia_caricato',
+      'Pacchetto già caricato: per cambiarlo serve un nuovo caricamento.',
+    );
   return json({ ok: true });
 }
 

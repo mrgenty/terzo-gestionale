@@ -27,6 +27,9 @@ import {
 const DURATA_SESSIONE_MS = 30 * 24 * 3600_000;
 const MAX_DISPOSITIVI = 10;
 const ETICHETTA = [16, 512] as const;
+
+const troppiDispositivi = () =>
+  new ErroreApi(409, 'troppi_dispositivi', `Al massimo ${MAX_DISPOSITIVI} dispositivi: rimuovine uno.`);
 const CHIAVE_PROTETTA = [40, 256] as const;
 
 export interface Sessione {
@@ -181,18 +184,16 @@ export async function accesso(req: Request, env: Env): Promise<Response> {
     const { n } = (await env.DB.prepare('SELECT COUNT(*) AS n FROM dispositivi WHERE account_id = ?')
       .bind(a.id)
       .first<{ n: number }>())!;
-    if (n >= MAX_DISPOSITIVI)
-      throw new ErroreApi(
-        409,
-        'troppi_dispositivi',
-        `Al massimo ${MAX_DISPOSITIVI} dispositivi: rimuovine uno.`,
-      );
+    if (n >= MAX_DISPOSITIVI) throw troppiDispositivi();
     dispositivo = nuovoId('dis');
-    await env.DB.prepare(
-      'INSERT INTO dispositivi (id, account_id, etichetta, creato, ultimo_uso) VALUES (?, ?, ?, ?, ?)',
+    // il limite si ricontrolla nello stesso INSERT: accessi in parallelo non lo superano
+    const inserito = await env.DB.prepare(
+      `INSERT INTO dispositivi (id, account_id, etichetta, creato, ultimo_uso)
+       SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM dispositivi WHERE account_id = ?) < ?`,
     )
-      .bind(dispositivo, a.id, etichetta, ora(), ora())
+      .bind(dispositivo, a.id, etichetta, ora(), ora(), a.id, MAX_DISPOSITIVI)
       .run();
+    if (!inserito.meta.changes) throw troppiDispositivi();
   }
   return json(await nuovaSessione(env, a.id, dispositivo, { generazione: a.g, impronta: imp }));
 }

@@ -144,6 +144,22 @@ describe('accesso', () => {
     ).toMatchObject({ stato: 404, dati: { errore: 'dispositivo_sconosciuto' } });
   });
 
+  it('il limite di dispositivi regge anche con accessi in parallelo', async () => {
+    const u = await registra();
+    const r = await Promise.all(
+      Array.from({ length: 14 }, () =>
+        api('POST', '/v1/accesso', {
+          email: u.email,
+          chiaveAccesso: u.chiaveAccesso,
+          etichettaDispositivo: b64(40),
+        }),
+      ),
+    );
+    expect(r.filter((x) => x.stato === 200)).toHaveLength(9);
+    expect(r.filter((x) => x.stato === 409).every((x) => x.dati.errore === 'troppi_dispositivi')).toBe(true);
+    expect((await api('GET', '/v1/dispositivi', undefined, u.token)).dati.dispositivi).toHaveLength(10);
+  });
+
   it('richiede la sessione e la chiude all’uscita', async () => {
     const u = await registra();
     expect((await api('GET', '/v1/account')).stato).toBe(401);

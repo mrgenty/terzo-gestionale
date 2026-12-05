@@ -744,3 +744,7 @@ main > section.racconto {
     height: 200vh;
   }
 }
+
+.spazio-sopra {
+  margin-top: 1.5rem;
+}

@@ -233,8 +233,8 @@
             <div class="punto rivela">
               <h3>Offline, senza account</h3>
               <p>
-                Nessun server e nessuna telemetria: ogni ente è un file sul tuo computer. L'unico collegamento a
-                Internet è il controllo degli aggiornamenti, che puoi disattivare.
+                Nessuna telemetria: ogni ente è un file sul tuo computer. Se non attivi il cloud facoltativo, l'unico
+                collegamento a Internet è il controllo degli aggiornamenti, che puoi disattivare.
               </p>
             </div>
             <div class="punto rivela">
@@ -335,22 +335,50 @@
 
       <section id="in-arrivo" class="in-arrivo" aria-labelledby="titolo-in-arrivo">
         <div class="contenitore">
-          <p class="occhiello rivela">In arrivo</p>
-          <h2 id="titolo-in-arrivo" class="rivela">Un cloud facoltativo, cifrato end-to-end</h2>
+          <p class="occhiello rivela">In arrivo con la prossima versione · beta gratuita su invito</p>
+          <h2 id="titolo-in-arrivo" class="rivela">Il cloud facoltativo, cifrato end-to-end</h2>
           <p class="introduzione rivela">
-            Stiamo progettando funzioni cloud <strong>facoltative</strong> per chi ne ha bisogno. È un piano di
-            lavoro, non ancora un servizio: tempi e dettagli possono cambiare.
+            Con la prossima versione arriva in <strong>Impostazioni › Cloud</strong> una copia cifrata degli enti,
+            per lavorare da più computer e avere punti di ripristino fuori dal PC. È una beta gratuita, su invito, e
+            del tutto <strong>facoltativa</strong>: l'uso offline, senza account, resta sempre possibile.
           </p>
-          <ul class="rivela">
-            <li>Backup remoti e uso dello stesso ente da più computer.</li>
-            <li>
-              Crittografia <strong>end-to-end</strong>: i dati vengono cifrati sul tuo computer prima di partire.
+          <ul class="schede">
+            <li class="scheda rivela">
+              <h3>Cifrato sul tuo computer</h3>
+              <p>
+                Tutto viene cifrato sul PC prima di partire (Argon2id, XChaCha20-Poly1305): il server non legge né i
+                dati né i nomi degli enti.
+              </p>
             </li>
-            <li>Una prima beta gratuita, su invito.</li>
-            <li>L'obiettivo è che l'uso offline, senza account, resti sempre possibile.</li>
+            <li class="scheda rivela">
+              <h3>Più computer, uno alla volta</h3>
+              <p>
+                All'apertura il PC prende in carico l'ente; se è in uso altrove puoi lavorare solo in locale oppure
+                prenderlo in carico tu.
+              </p>
+            </li>
+            <li class="scheda rivela">
+              <h3>Caricamento automatico</h3>
+              <p>Ogni 10 minuti e alla chiusura, oppure quando vuoi con «Carica adesso».</p>
+            </li>
+            <li class="scheda rivela">
+              <h3>Ultime 10 versioni</h3>
+              <p>
+                Puoi ripristinare una delle ultime 10 versioni; prima di sostituire i dati locali il programma fa
+                sempre un backup.
+              </p>
+            </li>
+            <li class="scheda rivela">
+              <h3>Codice di recupero</h3>
+              <p>All'attivazione stampi un codice di recupero, da usare se dimentichi la password.</p>
+            </li>
+            <li class="scheda rivela">
+              <h3>Su un nuovo PC</h3>
+              <p>«Scarica dal cloud» direttamente dalla schermata di avvio del programma.</p>
+            </li>
           </ul>
-          <p class="rivela">
-            Le novità saranno pubblicate sul
+          <p class="rivela spazio-sopra">
+            La beta funziona su invito e gli inviti non si chiedono da questo sito. Le novità sono pubblicate sul
             <a href="https://github.com/mrgenty/terzo-gestionale">repository GitHub</a>.
           </p>
         </div>

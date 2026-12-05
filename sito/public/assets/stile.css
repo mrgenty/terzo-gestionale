@@ -419,18 +419,18 @@ main > section + section {
   margin-top: 0.4rem;
 }
 
-/* In arrivo */
+/* Cloud */
 
-.in-arrivo {
+.sezione-cloud {
   background: var(--tenue);
 }
 
-.in-arrivo ul {
+.sezione-cloud ul {
   padding-left: 1.25rem;
   max-width: 46rem;
 }
 
-.in-arrivo li + li {
+.sezione-cloud li + li {
   margin-top: 0.4rem;
 }
 

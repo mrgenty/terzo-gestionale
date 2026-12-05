@@ -1095,3 +1095,59 @@ main > section.racconto {
     padding: 2rem 1.35rem;
   }
 }
+
+/* Informativa privacy */
+
+.informativa h3 {
+  margin-top: 1.5rem;
+}
+
+.indice {
+  background: var(--tenue);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  padding: 1rem 1.25rem;
+  margin: 1.5rem 0 2rem;
+}
+
+.indice h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.indice ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.tabella-scorrevole {
+  overflow-x: auto;
+  margin: 1rem 0 1.25rem;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+}
+
+.tabella-scorrevole table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  min-width: 34rem;
+}
+
+.tabella-scorrevole caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.75rem 1rem 0.25rem;
+}
+
+.tabella-scorrevole th,
+.tabella-scorrevole td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--bordo);
+}
+
+.tabella-scorrevole thead th {
+  background: var(--tenue);
+}

@@ -51,8 +51,8 @@ programma mostra solo il link alla pagina dei rilasci.
 
 ## Indirizzo degli aggiornamenti e dominio
 
-Oggi l'unico indirizzo è quello di GitHub. Con il dominio `terzogestionale.it` si potrà aggiungere in testa a
-`plugins.updater.endpoints` un indirizzo come `https://aggiornamenti.terzogestionale.it/latest.json` (per esempio
+Oggi l'unico indirizzo è quello di GitHub. Con il dominio `terzogestionale.app` si potrà aggiungere in testa a
+`plugins.updater.endpoints` un indirizzo come `https://aggiornamenti.terzogestionale.app/latest.json` (per esempio
 un Worker Cloudflare che legge le release di GitHub): permette di scegliere canali diversi (stabile, beta) e di
 spostare i file senza toccare le versioni già installate. Resta sicuro anche se quell'indirizzo venisse
 compromesso, perché i pacchetti sono comunque verificati con la chiave pubblica.

@@ -65,7 +65,11 @@ export interface Verificate {
 }
 
 const credenzialiCambiate = () =>
-  new ErroreApi(401, 'credenziali_errate', 'La password è appena cambiata: accedi con quella nuova.');
+  new ErroreApi(
+    401,
+    'credenziali_errate',
+    'Credenziali appena cambiate o account in eliminazione: accedi di nuovo.',
+  );
 
 export async function nuovaSessione(env: Env, account: string, dispositivo: string, v: Verificate) {
   const token = base64url(casuale(32));
@@ -75,7 +79,8 @@ export async function nuovaSessione(env: Env, account: string, dispositivo: stri
     // nessun cambio password o recupero l'ha superata
     env.DB.prepare(
       `INSERT INTO sessioni (impronta, account_id, dispositivo_id, scade, generazione)
-       SELECT ?, ?, ?, ?, generazione FROM account WHERE id = ? AND generazione = ? AND impronta_accesso = ?`,
+       SELECT ?, ?, ?, ?, generazione FROM account
+       WHERE id = ? AND generazione = ? AND impronta_accesso = ? AND eliminazione IS NULL`,
     ).bind(await sha256(token), account, dispositivo, scade, account, v.generazione, v.impronta),
     env.DB.prepare('UPDATE dispositivi SET ultimo_uso = ? WHERE id = ?').bind(ora(), dispositivo),
     env.DB.prepare('DELETE FROM sessioni WHERE account_id = ? AND scade <= ?').bind(account, ora()),
@@ -210,6 +215,11 @@ export async function leggiAccount(env: Env, s: Sessione): Promise<Response> {
 export async function eliminaAccount(req: Request, env: Env, s: Sessione): Promise<Response> {
   const d = await leggiJson(req);
   await controllaChiave(env, s.account, base64(d, 'chiaveAccesso', 32, 32));
+  // prima si segna l'account come in eliminazione: da qui nessun accesso nuovo e nessuna nuova
+  // attivazione di enti, quindi l'elenco letto sotto è completo (e la richiesta si può ripetere)
+  await env.DB.prepare('UPDATE account SET eliminazione = COALESCE(eliminazione, ?) WHERE id = ?')
+    .bind(ora(), s.account)
+    .run();
   const { results } = await env.DB.prepare('SELECT id FROM enti WHERE account_id = ?')
     .bind(s.account)
     .all<{ id: string }>();

@@ -16,6 +16,14 @@ import { limiti, type Env } from './env';
 
 /** Durata di un caricamento preparato: oltre, l'oggetto caricato viene eliminato. */
 export const DURATA_CARICAMENTO_MS = 15 * 60_000;
+/**
+ * Un PUT già iniziato può finire anche dopo la scadenza del suo indirizzo (es. un corpo inviato
+ * lentamente). Per questo, oltre ai promemoria, il prefisso R2 dell'ente si riconcilia ogni giorno:
+ * si elimina ogni oggetto che non è una versione conservata né un caricamento atteso.
+ */
+export const RICONCILIAZIONE_MS = 24 * 3600_000;
+/** Dopo l'eliminazione dell'ente il prefisso si svuota ancora ogni giorno per questo periodo. */
+export const CONSERVA_ELIMINAZIONE_MS = 7 * 24 * 3600_000;
 
 export interface InfoVersione {
   versione: number;
@@ -52,6 +60,7 @@ type RigaStato = {
   dal: number | null;
   scade: number | null;
   corrente: number;
+  riconciliata: number;
 };
 
 type RigaVersione = {
@@ -92,7 +101,8 @@ export class Ente extends DurableObject<Env> {
         titolare TEXT,
         dal INTEGER,
         scade INTEGER,
-        corrente INTEGER NOT NULL
+        corrente INTEGER NOT NULL,
+        riconciliata INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS versioni (
         versione INTEGER PRIMARY KEY,
@@ -123,7 +133,7 @@ export class Ente extends DurableObject<Env> {
   private riga(): RigaStato | null {
     return (
       this.sql
-        .exec<RigaStato>('SELECT ente, epoca, titolare, dal, scade, corrente FROM stato')
+        .exec<RigaStato>('SELECT ente, epoca, titolare, dal, scade, corrente, riconciliata FROM stato')
         .toArray()[0] ?? null
     );
   }
@@ -160,9 +170,14 @@ export class Ente extends DurableObject<Env> {
   // ---------- ciclo di vita ----------
 
   /** Chiamato una sola volta, quando l'ente viene attivato nel cloud. */
-  inizializza(ente: string): Esito<{ creato: boolean }> {
+  async inizializza(ente: string, ora = Date.now()): Promise<Esito<{ creato: boolean }>> {
     if (this.riga()) return { ok: true, creato: false };
-    this.sql.exec('INSERT INTO stato (id, ente, epoca, corrente) VALUES (1, ?, 0, 0)', ente);
+    this.sql.exec(
+      'INSERT INTO stato (id, ente, epoca, corrente, riconciliata) VALUES (1, ?, 0, 0, ?)',
+      ente,
+      ora,
+    );
+    await this.programmaPulizia(ora + RICONCILIAZIONE_MS);
     return { ok: true, creato: true };
   }
 
@@ -198,9 +213,10 @@ export class Ente extends DurableObject<Env> {
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.crea();
-    const fino = ora + DURATA_CARICAMENTO_MS;
+    // promemoria per 7 giorni: prima pulizia alla scadenza degli indirizzi, poi una al giorno
+    const fino = ora + CONSERVA_ELIMINAZIONE_MS;
     this.sql.exec('INSERT INTO eliminazione (id, ente, fino) VALUES (1, ?, ?)', r.ente, fino);
-    await this.ctx.storage.setAlarm(fino);
+    await this.ctx.storage.setAlarm(ora + DURATA_CARICAMENTO_MS);
     return { ok: true, oggetti };
   }
 
@@ -491,10 +507,12 @@ export class Ente extends DurableObject<Env> {
     if (eliminazione) {
       await this.svuotaPrefisso(eliminazione.ente);
       if (eliminazione.fino <= ora) await this.ctx.storage.deleteAll();
-      else await this.ctx.storage.setAlarm(eliminazione.fino);
+      else await this.ctx.storage.setAlarm(Math.min(eliminazione.fino, ora + RICONCILIAZIONE_MS));
       return;
     }
-    if (!this.riga()) return;
+    const r = this.riga();
+    if (!r) return;
+    if (ora - r.riconciliata >= RICONCILIAZIONE_MS) await this.riconcilia(r.ente, ora);
     for (const c of this.sql
       .exec<RigaCaricamento>('SELECT * FROM caricamenti WHERE scade <= ?', ora)
       .toArray())
@@ -503,5 +521,37 @@ export class Ente extends DurableObject<Env> {
     await this.svuotaDaEliminare(ora);
     const prossimo = this.sql.exec<{ s: number | null }>('SELECT MIN(scade) AS s FROM caricamenti').one().s;
     if (prossimo != null) await this.programmaPulizia(prossimo);
+    const { riconciliata } = this.sql.exec<{ riconciliata: number }>('SELECT riconciliata FROM stato').one();
+    await this.programmaPulizia(riconciliata + RICONCILIAZIONE_MS);
+  }
+
+  /**
+   * Elimina dal prefisso dell'ente ogni oggetto che non è una versione conservata né un
+   * caricamento atteso (es. un PUT lento completato dopo la scadenza del suo promemoria).
+   */
+  private async riconcilia(ente: string, ora: number): Promise<string[]> {
+    const trovati: string[] = [];
+    let cursore: string | undefined;
+    do {
+      const elenco = await this.env.ARCHIVIO.list({ prefix: `enti/${ente}/`, cursor: cursore });
+      trovati.push(...elenco.objects.map((o) => o.key));
+      cursore = elenco.truncated ? elenco.cursor : undefined;
+    } while (cursore);
+    // gli oggetti tenuti si leggono dopo l'elenco, senza attese in mezzo: un caricamento preparato
+    // nel frattempo è già tra quelli attesi
+    const tenuti = new Set([
+      ...this.sql
+        .exec<{ chiave: string }>('SELECT chiave FROM versioni')
+        .toArray()
+        .map((v) => v.chiave),
+      ...this.sql
+        .exec<{ chiave: string }>('SELECT chiave FROM caricamenti')
+        .toArray()
+        .map((c) => c.chiave),
+    ]);
+    const orfani = trovati.filter((k) => !tenuti.has(k));
+    for (let i = 0; i < orfani.length; i += 1000) await this.env.ARCHIVIO.delete(orfani.slice(i, i + 1000));
+    this.sql.exec('UPDATE stato SET riconciliata = ? WHERE id = 1', ora);
+    return orfani;
   }
 }

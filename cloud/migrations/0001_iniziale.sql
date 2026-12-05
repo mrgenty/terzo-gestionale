@@ -8,6 +8,7 @@ CREATE TABLE account (
   sale TEXT NOT NULL,                 -- base64, sale di Argon2id scelto dal programma
   impronta_accesso TEXT NOT NULL,     -- SHA-256 esadecimale della chiave di accesso
   generazione INTEGER NOT NULL DEFAULT 0, -- cambia a ogni cambio password o recupero
+  eliminazione TEXT,                  -- valorizzata quando inizia l'eliminazione dell'account
   creato TEXT NOT NULL
 );
 

@@ -368,6 +368,51 @@ describe('pulizia di R2', () => {
     expect((await env.ARCHIVIO.list({ prefix: `enti/${ente}/` })).objects).toHaveLength(0);
   });
 
+  it('la riconciliazione quotidiana elimina gli oggetti non tracciati e tiene versioni e caricamenti attesi', async () => {
+    const { a, ente } = await dueDispositivi();
+    await acquisisci(a, ente);
+    expect((await caricaVersione(a, ente, 1, 0, pacchetto(10))).stato).toBe(200);
+    const p = await api(
+      'POST',
+      `/v1/enti/${ente}/prepara`,
+      { epoca: 1, versioneBase: 1, dimensione: 10 },
+      a.token,
+    );
+    await trasferisci(p.dati.trasferimento, pacchetto(10));
+    const atteso = new URL(p.dati.trasferimento.url).searchParams.get('chiave')!;
+    // PUT lento completato dopo la scadenza del suo promemoria: nessuna traccia rimasta
+    const orfano = `enti/${ente}/db/1-${crypto.randomUUID()}.bin`;
+    await env.ARCHIVIO.put(orfano, pacchetto(10));
+    const o = env.ENTE.getByName(ente);
+    await runInDurableObject(o, (_x, stato) => {
+      stato.storage.sql.exec('UPDATE stato SET riconciliata = ?', Date.now() - 25 * 3600_000);
+    });
+    expect(await runDurableObjectAlarm(o)).toBe(true);
+    const chiavi = (await env.ARCHIVIO.list({ prefix: `enti/${ente}/` })).objects.map((x) => x.key);
+    expect(chiavi).not.toContain(orfano);
+    expect(chiavi).toContain(atteso);
+    expect(chiavi).toHaveLength(2); // versione 1 + caricamento atteso
+    // la prossima riconciliazione è programmata
+    const allarme = await runInDurableObject(o, (_x, stato) => stato.storage.getAlarm());
+    expect(allarme).toEqual(expect.any(Number));
+  });
+
+  it('dopo l’eliminazione dell’ente il prefisso si svuota ancora per giorni, poi lo stato sparisce', async () => {
+    const { a, ente } = await dueDispositivi();
+    await acquisisci(a, ente);
+    const o = env.ENTE.getByName(ente);
+    await o.elimina();
+    // prima pulizia: PUT tardivo rimosso, il promemoria resta
+    await env.ARCHIVIO.put(`enti/${ente}/db/1-${crypto.randomUUID()}.bin`, pacchetto(10));
+    expect(await runDurableObjectAlarm(o)).toBe(true);
+    expect((await env.ARCHIVIO.list({ prefix: `enti/${ente}/` })).objects).toHaveLength(0);
+    const resta = await runInDurableObject(
+      o,
+      (_x, stato) => stato.storage.sql.exec('SELECT * FROM eliminazione').toArray().length,
+    );
+    expect(resta).toBe(1);
+  });
+
   it('un’eliminazione ripetuta conserva il promemoria e l’allarme della pulizia finale', async () => {
     const { a, ente } = await dueDispositivi();
     await acquisisci(a, ente);

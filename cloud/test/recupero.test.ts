@@ -226,9 +226,7 @@ describe('generazione delle chiavi dell’account', () => {
         )
       ).stato,
     ).toBe(200);
-    await expect(nuovaSessione(env, u.account, u.dispositivo, verificate)).rejects.toThrow(
-      /password è appena cambiata/,
-    );
+    await expect(nuovaSessione(env, u.account, u.dispositivo, verificate)).rejects.toThrow(/appena cambiate/);
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessioni WHERE account_id = ?')
       .bind(u.account)
       .first<{ n: number }>();
@@ -283,5 +281,38 @@ describe('generazione delle chiavi dell’account', () => {
     );
     expect(ok.stato).toBe(200);
     expect((await api('POST', '/v1/enti', corpoEnte(), u.token)).stato).toBe(201);
+  });
+});
+
+describe('eliminazione dell’account', () => {
+  it('mentre è in corso, nessun dispositivo può accedere o attivare enti', async () => {
+    const u = await registra();
+    const altro = await altroDispositivo(u);
+    // eliminazione iniziata (segnata) ma non ancora conclusa
+    await env.DB.prepare('UPDATE account SET eliminazione = ? WHERE id = ?')
+      .bind(new Date().toISOString(), u.account)
+      .run();
+    const r = await api(
+      'POST',
+      '/v1/enti',
+      { nome: b64(48), chiavePrincipale: b64(72), chiaveRecupero: b64(72), provaRecupero: b64(32) },
+      altro.token,
+    );
+    expect(r).toMatchObject({ stato: 409, dati: { errore: 'account_in_eliminazione' } });
+    expect(
+      (
+        await api('POST', '/v1/accesso', {
+          email: u.email,
+          chiaveAccesso: u.chiaveAccesso,
+          dispositivo: u.dispositivo,
+        })
+      ).stato,
+    ).toBe(401);
+    // la stessa sessione può ripetere l'eliminazione fino in fondo
+    expect((await api('DELETE', '/v1/account', { chiaveAccesso: u.chiaveAccesso }, u.token)).stato).toBe(200);
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM account WHERE id = ?')
+      .bind(u.account)
+      .first<{ n: number }>();
+    expect(n!.n).toBe(0);
   });
 });

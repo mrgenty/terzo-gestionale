@@ -217,6 +217,20 @@ describe('enti e versioni', () => {
     expect(r).toMatchObject({ stato: 409, dati: { errore: 'troppi_enti' } });
   });
 
+  it('il limite di enti regge anche con attivazioni in parallelo', async () => {
+    const u = await registra();
+    const corpo = () => ({
+      nome: b64(48),
+      chiavePrincipale: b64(72),
+      chiaveRecupero: b64(72),
+      provaRecupero: b64(32),
+    });
+    const r = await Promise.all(Array.from({ length: 8 }, () => api('POST', '/v1/enti', corpo(), u.token)));
+    expect(r.filter((x) => x.stato === 201)).toHaveLength(3);
+    expect(r.filter((x) => x.stato === 409).every((x) => x.dati.errore === 'troppi_enti')).toBe(true);
+    expect((await api('GET', '/v1/enti', undefined, u.token)).dati.enti).toHaveLength(3);
+  });
+
   it('ciclo completo: presa in carico, caricamento, conferma, elenco e scaricamento', async () => {
     const u = await registra();
     const ente = await nuovoEnte(u);

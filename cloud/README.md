@@ -65,7 +65,7 @@ Tutte le richieste e le risposte sono JSON. I campi binari sono in base64 standa
 | `POST /v1/accesso` | `email`, `chiaveAccesso` e `dispositivo` (già registrato) oppure `etichettaDispositivo` (nuovo) | `account`, `dispositivo`, `token`, `scade` (30 giorni) |
 | `POST /v1/uscita` 🔒 | — | chiude la sessione |
 | `GET /v1/account` 🔒 | — | `id`, `email`, `sale`, `creato`, `dispositivo` |
-| `DELETE /v1/account` 🔒 | `chiaveAccesso` | elimina account, enti, pacchetti e dispositivi |
+| `DELETE /v1/account` 🔒 | `chiaveAccesso` | elimina account, enti, pacchetti e dispositivi; da quando inizia, nessun accesso né attivazione di enti |
 | `POST /v1/account/password` 🔒 | `chiaveAccesso`, `nuovaSale`, `nuovaChiaveAccesso`, `enti: [{ente, chiavePrincipale}]` (tutti) | chiude le altre sessioni |
 | `GET /v1/dispositivi` 🔒 | — | `dispositivi: [{id, etichetta, creato, ultimoUso, questo}]` |
 | `DELETE /v1/dispositivi/:id` 🔒 | — | rimuove il dispositivo e le sue sessioni |
@@ -143,6 +143,9 @@ Altre regole:
 - I caricamenti non confermati entro 15 minuti si eliminano.
 - Gli oggetti annullati, ruotati o di un ente eliminato si cancellano subito. Una pulizia finale avviene quando
   ogni indirizzo di caricamento che poteva ricrearli è scaduto.
+- Ogni giorno il prefisso R2 dell'ente si riconcilia: si elimina ogni oggetto che non è una versione conservata né
+  un caricamento atteso (es. un PUT lento finito dopo la scadenza). Dopo l'eliminazione dell'ente il prefisso si
+  svuota ancora ogni giorno per 7 giorni.
 
 ### Trasferimenti
 

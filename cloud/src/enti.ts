@@ -49,6 +49,9 @@ export async function elencoEnti(env: Env, s: Sessione): Promise<Response> {
   return json({ enti: results });
 }
 
+const troppiEnti = (max: number) =>
+  new ErroreApi(409, 'troppi_enti', `Nella beta al massimo ${max} enti per account.`);
+
 export async function attivaEnte(req: Request, env: Env, s: Sessione): Promise<Response> {
   const d = await leggiJson(req);
   const nome = base64(d, 'nome', ...NOME);
@@ -59,7 +62,7 @@ export async function attivaEnte(req: Request, env: Env, s: Sessione): Promise<R
   const { n } = (await env.DB.prepare('SELECT COUNT(*) AS n FROM enti WHERE account_id = ?')
     .bind(s.account)
     .first<{ n: number }>())!;
-  if (n >= max) throw new ErroreApi(409, 'troppi_enti', `Nella beta al massimo ${max} enti per account.`);
+  if (n >= max) throw troppiEnti(max);
 
   const id = nuovoId('ente');
   esito(await stub(env, id).inizializza(id));
@@ -69,8 +72,8 @@ export async function attivaEnte(req: Request, env: Env, s: Sessione): Promise<R
     `INSERT INTO enti (id, account_id, nome, chiave_principale, chiave_recupero, impronta_recupero, creato)
      SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
        SELECT 1 FROM sessioni s JOIN account a ON a.id = s.account_id
-       WHERE s.impronta = ? AND s.account_id = ? AND s.generazione = a.generazione
-     )`,
+       WHERE s.impronta = ? AND s.account_id = ? AND s.generazione = a.generazione AND a.eliminazione IS NULL
+     ) AND (SELECT COUNT(*) FROM enti WHERE account_id = ?) < ?`,
   )
     .bind(
       id,
@@ -82,10 +85,24 @@ export async function attivaEnte(req: Request, env: Env, s: Sessione): Promise<R
       new Date().toISOString(),
       s.impronta,
       s.account,
+      s.account,
+      max,
     )
     .run();
   if (!r.meta.changes) {
     await stub(env, id).elimina();
+    // il limite si ricontrolla nello stesso INSERT: richieste in parallelo non lo superano
+    const { n: dopo } = (await env.DB.prepare('SELECT COUNT(*) AS n FROM enti WHERE account_id = ?')
+      .bind(s.account)
+      .first<{ n: number }>())!;
+    if (dopo >= max) throw troppiEnti(max);
+    const inEliminazione = await env.DB.prepare(
+      'SELECT 1 FROM account WHERE id = ? AND eliminazione IS NOT NULL',
+    )
+      .bind(s.account)
+      .first();
+    if (inEliminazione)
+      throw new ErroreApi(409, 'account_in_eliminazione', 'L’account è in corso di eliminazione.');
     throw new ErroreApi(
       409,
       'conflitto_chiavi',

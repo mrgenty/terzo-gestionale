@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: EUPL-1.2
+// Configurazione del Worker del cloud. I valori «DA_IMPOSTARE» si sostituiscono dopo aver creato le
+// risorse (vedi README.md, «Messa in servizio»). I segreti si impostano con `wrangler secret put`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "terzo-gestionale-cloud",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "api.terzogestionale.app", "custom_domain": true }],
+  "observability": { "enabled": true },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "terzo-gestionale-cloud",
+      "database_id": "DA_IMPOSTARE",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "ARCHIVIO", "bucket_name": "terzo-gestionale-enti", "jurisdiction": "eu" }],
+  "durable_objects": { "bindings": [{ "name": "ENTE", "class_name": "Ente" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ente"] }],
+  "ratelimits": [{ "name": "LIMITE_ACCESSI", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+
+  "vars": {
+    "ORIGINE_PUBBLICA": "https://api.terzogestionale.app",
+    "TRASFERIMENTO": "worker",
+    "QUOTA_BYTE": "524288000",
+    "MAX_VERSIONI": "10",
+    "PRESA_MINUTI": "15",
+    "MAX_ENTI_PER_ACCOUNT": "3",
+    "R2_ENDPOINT": "",
+    "R2_BUCKET": "terzo-gestionale-enti"
+  }
+}

@@ -1,0 +1,450 @@
+// SPDX-License-Identifier: EUPL-1.2
+/**
+ * Durable Object, uno per ente. Esegue le richieste una alla volta, quindi:
+ * - la presa in carico non può essere assegnata a due dispositivi;
+ * - una nuova versione si accetta solo se parte dalla versione corrente (scrittura condizionale).
+ *
+ * Non vede mai dati in chiaro: conserva solo numeri di versione, dimensioni e nomi degli oggetti R2.
+ *
+ * Presa in carico: `titolare` + `epoca`. L'epoca cambia ogni volta che la presa passa a un altro
+ * dispositivo (o viene forzata): da quel momento il dispositivo precedente non può più segnalare né
+ * caricare. La scadenza (15 minuti senza segnali) serve solo a permettere agli altri di prenderla
+ * senza forzare: finché nessuno la prende, il titolare può continuare.
+ */
+import { DurableObject } from 'cloudflare:workers';
+import { limiti, type Env } from './env';
+
+/** Durata di un caricamento preparato: oltre, l'oggetto caricato viene eliminato. */
+export const DURATA_CARICAMENTO_MS = 15 * 60_000;
+
+export interface InfoVersione {
+  versione: number;
+  dimensione: number;
+  creata: string;
+  dispositivo: string;
+}
+
+export interface StatoPresa {
+  epoca: number;
+  titolare: string | null;
+  dal: string | null;
+  scade: string | null;
+  corrente: number;
+  usato: number;
+  quota: number;
+}
+
+export type Esito<T> =
+  | ({ ok: true } & T)
+  | { ok: false; stato: number; codice: string; messaggio: string; dettagli?: Record<string, unknown> };
+
+const fallito = (
+  stato: number,
+  codice: string,
+  messaggio: string,
+  dettagli?: Record<string, unknown>,
+): Esito<never> => ({ ok: false, stato, codice, messaggio, dettagli });
+
+type RigaStato = {
+  ente: string;
+  epoca: number;
+  titolare: string | null;
+  dal: number | null;
+  scade: number | null;
+  corrente: number;
+};
+
+type RigaVersione = {
+  versione: number;
+  chiave: string;
+  dimensione: number;
+  creata: number;
+  dispositivo: string;
+};
+
+type RigaCaricamento = {
+  id: string;
+  versione: number;
+  chiave: string;
+  dimensione: number;
+  dispositivo: string;
+  epoca: number;
+  scade: number;
+};
+
+const iso = (ms: number | null) => (ms == null ? null : new Date(ms).toISOString());
+
+export class Ente extends DurableObject<Env> {
+  private readonly sql: SqlStorage;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS stato (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        ente TEXT NOT NULL,
+        epoca INTEGER NOT NULL,
+        titolare TEXT,
+        dal INTEGER,
+        scade INTEGER,
+        corrente INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS versioni (
+        versione INTEGER PRIMARY KEY,
+        chiave TEXT NOT NULL,
+        dimensione INTEGER NOT NULL,
+        creata INTEGER NOT NULL,
+        dispositivo TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS caricamenti (
+        id TEXT PRIMARY KEY,
+        versione INTEGER NOT NULL,
+        chiave TEXT NOT NULL,
+        dimensione INTEGER NOT NULL,
+        dispositivo TEXT NOT NULL,
+        epoca INTEGER NOT NULL,
+        scade INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS da_eliminare (chiave TEXT PRIMARY KEY);
+    `);
+  }
+
+  // ---------- lettura ----------
+
+  private riga(): RigaStato | null {
+    return (
+      this.sql
+        .exec<RigaStato>('SELECT ente, epoca, titolare, dal, scade, corrente FROM stato')
+        .toArray()[0] ?? null
+    );
+  }
+
+  private usato(): number {
+    return this.sql.exec<{ t: number }>('SELECT COALESCE(SUM(dimensione), 0) AS t FROM versioni').one().t;
+  }
+
+  private statoPubblico(r: RigaStato): StatoPresa {
+    return {
+      epoca: r.epoca,
+      titolare: r.titolare,
+      dal: iso(r.dal),
+      scade: iso(r.scade),
+      corrente: r.corrente,
+      usato: this.usato(),
+      quota: limiti(this.env).quota,
+    };
+  }
+
+  private infoVersione(v: RigaVersione): InfoVersione {
+    return {
+      versione: v.versione,
+      dimensione: v.dimensione,
+      creata: iso(v.creata)!,
+      dispositivo: v.dispositivo,
+    };
+  }
+
+  private inizializzato(): RigaStato | Esito<never> {
+    return this.riga() ?? fallito(404, 'ente_non_trovato', 'Ente non attivato nel cloud.');
+  }
+
+  // ---------- ciclo di vita ----------
+
+  /** Chiamato una sola volta, quando l'ente viene attivato nel cloud. */
+  inizializza(ente: string): Esito<{ creato: boolean }> {
+    if (this.riga()) return { ok: true, creato: false };
+    this.sql.exec('INSERT INTO stato (id, ente, epoca, corrente) VALUES (1, ?, 0, 0)', ente);
+    return { ok: true, creato: true };
+  }
+
+  stato(): Esito<{ stato: StatoPresa }> {
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    return { ok: true, stato: this.statoPubblico(r) };
+  }
+
+  /** Elimina tutti gli oggetti R2 dell'ente e lo stato (diritto alla cancellazione). */
+  async elimina(): Promise<Esito<{ oggetti: number }>> {
+    const r = this.riga();
+    let oggetti = 0;
+    if (r) {
+      let cursore: string | undefined;
+      do {
+        const elenco = await this.env.ARCHIVIO.list({ prefix: `enti/${r.ente}/`, cursor: cursore });
+        if (elenco.objects.length) await this.env.ARCHIVIO.delete(elenco.objects.map((o) => o.key));
+        oggetti += elenco.objects.length;
+        cursore = elenco.truncated ? elenco.cursor : undefined;
+      } while (cursore);
+    }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    return { ok: true, oggetti };
+  }
+
+  // ---------- presa in carico ----------
+
+  private assegna(r: RigaStato, dispositivo: string, ora: number, nuovaEpoca: boolean) {
+    const epoca = nuovaEpoca ? r.epoca + 1 : r.epoca;
+    const dal = nuovaEpoca || r.dal == null ? ora : r.dal;
+    this.sql.exec(
+      'UPDATE stato SET epoca = ?, titolare = ?, dal = ?, scade = ? WHERE id = 1',
+      epoca,
+      dispositivo,
+      dal,
+      ora + limiti(this.env).presaMs,
+    );
+  }
+
+  private conVersioneCorrente(r: RigaStato) {
+    const v = this.sql
+      .exec<RigaVersione>('SELECT * FROM versioni WHERE versione = ?', r.corrente)
+      .toArray()[0];
+    return { stato: this.statoPubblico(r), versione: v ? this.infoVersione(v) : null };
+  }
+
+  acquisisci(
+    dispositivo: string,
+    ora = Date.now(),
+  ): Esito<{ stato: StatoPresa; versione: InfoVersione | null }> {
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    if (r.titolare && r.titolare !== dispositivo && (r.scade ?? 0) > ora)
+      return fallito(409, 'in_uso', 'L’ente è in uso su un altro dispositivo.', {
+        titolare: r.titolare,
+        dal: iso(r.dal),
+        scade: iso(r.scade),
+      });
+    this.assegna(r, dispositivo, ora, r.titolare !== dispositivo);
+    return { ok: true, ...this.conVersioneCorrente(this.riga()!) };
+  }
+
+  /** Presa in carico forzata: l'epoca cambia sempre, il titolare precedente non può più caricare. */
+  forza(
+    dispositivo: string,
+    ora = Date.now(),
+  ): Esito<{ stato: StatoPresa; versione: InfoVersione | null; precedente: string | null }> {
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    this.assegna(r, dispositivo, ora, true);
+    return { ok: true, precedente: r.titolare, ...this.conVersioneCorrente(this.riga()!) };
+  }
+
+  private controllaPresa(r: RigaStato, dispositivo: string, epoca: number): Esito<never> | null {
+    if (r.titolare === dispositivo && r.epoca === epoca) return null;
+    return fallito(409, 'presa_persa', 'La presa in carico non è più di questo dispositivo.', {
+      titolare: r.titolare,
+      epoca: r.epoca,
+    });
+  }
+
+  segnale(dispositivo: string, epoca: number, ora = Date.now()): Esito<{ scade: string }> {
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    const errore = this.controllaPresa(r, dispositivo, epoca);
+    if (errore) return errore;
+    this.assegna(r, dispositivo, ora, false);
+    return { ok: true, scade: iso(this.riga()!.scade)! };
+  }
+
+  rilascia(dispositivo: string, epoca: number): Esito<{ rilasciata: boolean }> {
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    if (this.controllaPresa(r, dispositivo, epoca)) return { ok: true, rilasciata: false };
+    this.sql.exec('UPDATE stato SET titolare = NULL, dal = NULL, scade = NULL WHERE id = 1');
+    return { ok: true, rilasciata: true };
+  }
+
+  // ---------- versioni ----------
+
+  /** Spazio che resterebbe occupato aggiungendo una versione di `dimensione` byte (con la rotazione). */
+  private usoDopo(dimensione: number): number {
+    const tenute = limiti(this.env).maxVersioni - 1;
+    const { t } = this.sql
+      .exec<{
+        t: number;
+      }>('SELECT COALESCE(SUM(dimensione), 0) AS t FROM (SELECT dimensione FROM versioni ORDER BY versione DESC LIMIT ?)', tenute)
+      .one();
+    return t + dimensione;
+  }
+
+  private controllaQuota(dimensione: number): Esito<never> | null {
+    const { quota } = limiti(this.env);
+    const dopo = this.usoDopo(dimensione);
+    if (dimensione <= quota && dopo <= quota) return null;
+    return fallito(413, 'quota_superata', 'Spazio dell’ente esaurito.', { quota, necessario: dopo });
+  }
+
+  async prepara(
+    dispositivo: string,
+    epoca: number,
+    versioneBase: number,
+    dimensione: number,
+    ora = Date.now(),
+  ): Promise<
+    Esito<{ caricamento: string; versione: number; chiave: string; dimensione: number; scade: number }>
+  > {
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    const errore = this.controllaPresa(r, dispositivo, epoca);
+    if (errore) return errore;
+    if (versioneBase !== r.corrente)
+      return fallito(409, 'versione_superata', 'Nel cloud c’è una versione più recente.', {
+        corrente: r.corrente,
+      });
+    const quota = this.controllaQuota(dimensione);
+    if (quota) return quota;
+
+    // un solo caricamento in attesa per ente: i precedenti si annullano
+    this.sql.exec('INSERT OR IGNORE INTO da_eliminare (chiave) SELECT chiave FROM caricamenti');
+    this.sql.exec('DELETE FROM caricamenti');
+
+    const id = crypto.randomUUID();
+    const versione = r.corrente + 1;
+    const chiave = `enti/${r.ente}/db/${versione}-${id}.bin`;
+    const scade = ora + DURATA_CARICAMENTO_MS;
+    this.sql.exec(
+      'INSERT INTO caricamenti (id, versione, chiave, dimensione, dispositivo, epoca, scade) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      id,
+      versione,
+      chiave,
+      dimensione,
+      dispositivo,
+      epoca,
+      scade,
+    );
+    await this.programmaPulizia(scade);
+    return { ok: true, caricamento: id, versione, chiave, dimensione, scade };
+  }
+
+  async conferma(
+    dispositivo: string,
+    epoca: number,
+    versioneBase: number,
+    caricamento: string,
+    ora = Date.now(),
+  ): Promise<Esito<{ versione: InfoVersione; eliminate: number[] }>> {
+    const prima = this.sql
+      .exec<RigaCaricamento>('SELECT * FROM caricamenti WHERE id = ?', caricamento)
+      .toArray()[0];
+    if (!prima)
+      return fallito(409, 'caricamento_sconosciuto', 'Caricamento non preparato, annullato o scaduto.');
+    const oggetto = await this.env.ARCHIVIO.head(prima.chiave);
+
+    // da qui in poi nessuna attesa: controlli e scrittura avvengono insieme
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    const errore = this.controllaPresa(r, dispositivo, epoca);
+    if (errore) return errore;
+    const c = this.sql
+      .exec<RigaCaricamento>('SELECT * FROM caricamenti WHERE id = ?', caricamento)
+      .toArray()[0];
+    if (!c || c.dispositivo !== dispositivo || c.epoca !== epoca || c.scade <= ora)
+      return fallito(409, 'caricamento_sconosciuto', 'Caricamento non preparato, annullato o scaduto.');
+    if (versioneBase !== r.corrente || c.versione !== r.corrente + 1)
+      return fallito(409, 'versione_superata', 'Nel cloud c’è una versione più recente.', {
+        corrente: r.corrente,
+      });
+    if (!oggetto) return fallito(409, 'oggetto_mancante', 'Il pacchetto non è stato caricato.');
+    if (oggetto.size !== c.dimensione) {
+      await this.annullaCaricamento(c);
+      return fallito(409, 'dimensione_errata', 'Il pacchetto caricato non ha la dimensione dichiarata.', {
+        dichiarata: c.dimensione,
+        caricata: oggetto.size,
+      });
+    }
+    const quota = this.controllaQuota(c.dimensione);
+    if (quota) {
+      await this.annullaCaricamento(c);
+      return quota;
+    }
+
+    this.sql.exec(
+      'INSERT INTO versioni (versione, chiave, dimensione, creata, dispositivo) VALUES (?, ?, ?, ?, ?)',
+      c.versione,
+      c.chiave,
+      c.dimensione,
+      ora,
+      dispositivo,
+    );
+    this.sql.exec('UPDATE stato SET corrente = ? WHERE id = 1', c.versione);
+    this.sql.exec('DELETE FROM caricamenti WHERE id = ?', c.id);
+    const vecchie = this.sql
+      .exec<RigaVersione>(
+        'SELECT * FROM versioni ORDER BY versione DESC LIMIT -1 OFFSET ?',
+        limiti(this.env).maxVersioni,
+      )
+      .toArray();
+    for (const v of vecchie) {
+      this.sql.exec('INSERT OR IGNORE INTO da_eliminare (chiave) VALUES (?)', v.chiave);
+      this.sql.exec('DELETE FROM versioni WHERE versione = ?', v.versione);
+    }
+    const nuova = this.sql.exec<RigaVersione>('SELECT * FROM versioni WHERE versione = ?', c.versione).one();
+
+    await this.svuotaDaEliminare();
+    return { ok: true, versione: this.infoVersione(nuova), eliminate: vecchie.map((v) => v.versione) };
+  }
+
+  private async annullaCaricamento(c: RigaCaricamento) {
+    this.sql.exec('INSERT OR IGNORE INTO da_eliminare (chiave) VALUES (?)', c.chiave);
+    this.sql.exec('DELETE FROM caricamenti WHERE id = ?', c.id);
+    await this.svuotaDaEliminare();
+  }
+
+  versioni(): Esito<{ versioni: InfoVersione[]; corrente: number }> {
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    const v = this.sql.exec<RigaVersione>('SELECT * FROM versioni ORDER BY versione DESC').toArray();
+    return { ok: true, corrente: r.corrente, versioni: v.map((x) => this.infoVersione(x)) };
+  }
+
+  /** Oggetto R2 di una versione conservata (per lo scaricamento). */
+  versione(n: number): Esito<{ chiave: string; info: InfoVersione }> {
+    const r = this.inizializzato();
+    if ('ok' in r) return r;
+    const v = this.sql.exec<RigaVersione>('SELECT * FROM versioni WHERE versione = ?', n).toArray()[0];
+    if (!v) return fallito(404, 'versione_non_trovata', 'Versione non presente nel cloud.');
+    return { ok: true, chiave: v.chiave, info: this.infoVersione(v) };
+  }
+
+  /** Un caricamento con questa chiave e questa dimensione è ancora atteso? */
+  caricamentoAtteso(chiave: string, dimensione: number, ora = Date.now()): boolean {
+    const c = this.sql
+      .exec<RigaCaricamento>('SELECT * FROM caricamenti WHERE chiave = ?', chiave)
+      .toArray()[0];
+    return !!c && c.dimensione === dimensione && c.scade > ora;
+  }
+
+  // ---------- pulizia ----------
+
+  private async programmaPulizia(quando: number) {
+    const attuale = await this.ctx.storage.getAlarm();
+    if (attuale == null || attuale > quando) await this.ctx.storage.setAlarm(quando);
+  }
+
+  private async svuotaDaEliminare() {
+    const chiavi = this.sql.exec<{ chiave: string }>('SELECT chiave FROM da_eliminare LIMIT 1000').toArray();
+    if (!chiavi.length) return;
+    try {
+      await this.env.ARCHIVIO.delete(chiavi.map((c) => c.chiave));
+      for (const c of chiavi) this.sql.exec('DELETE FROM da_eliminare WHERE chiave = ?', c.chiave);
+    } catch {
+      await this.programmaPulizia(Date.now() + 60_000); // si riprova più tardi
+    }
+  }
+
+  async alarm() {
+    if (!this.riga()) return;
+    const ora = Date.now();
+    this.sql.exec(
+      'INSERT OR IGNORE INTO da_eliminare (chiave) SELECT chiave FROM caricamenti WHERE scade <= ?',
+      ora,
+    );
+    this.sql.exec('DELETE FROM caricamenti WHERE scade <= ?', ora);
+    await this.svuotaDaEliminare();
+    const prossimo = this.sql.exec<{ s: number | null }>('SELECT MIN(scade) AS s FROM caricamenti').one().s;
+    const restano = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM da_eliminare').one().n;
+    if (restano) await this.programmaPulizia(ora + 60_000);
+    else if (prossimo != null) await this.programmaPulizia(prossimo);
+  }
+}

@@ -15,7 +15,7 @@ sito/
     404.html           pagina per gli indirizzi inesistenti
     richiesta-*.html   esito dell'invio del modulo
     _headers           intestazioni HTTP (CSP, cache); non viene pubblicato come file
-    assets/            stile.css, sito.js, font Inter (con licenza OFL)
+    assets/            stile.css, script (sito.js, menu.js, modulo.js), font Inter (con licenza OFL)
     img/               schermate del programma in WebP (tema chiaro e scuro)
 ```
 

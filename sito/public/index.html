@@ -13,7 +13,7 @@
     <link rel="canonical" href="https://terzogestionale.app/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/stile.css?v=4" />
+    <link rel="stylesheet" href="/assets/stile.css?v=5" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="it_IT" />
     <meta property="og:title" content="Terzo Gestionale" />
@@ -24,6 +24,7 @@
     <meta property="og:url" content="https://terzogestionale.app/" />
     <meta property="og:image" content="https://terzogestionale.app/img/home-chiaro.webp" />
     <script src="/assets/menu.js" defer></script>
+    <script src="/assets/modulo.js" defer></script>
     <script src="/assets/sito.js" defer></script>
   </head>
   <body>
@@ -403,9 +404,12 @@
                 <li>Torni offline quando vuoi, senza perdere nulla</li>
                 <li>Niente newsletter, niente pubblicità</li>
               </ul>
+              <button class="beta-apri" type="button" aria-expanded="false" aria-controls="modulo-accesso" hidden>
+                Richiedi l'accesso anticipato <span aria-hidden="true">→</span>
+              </button>
             </div>
 
-            <form class="modulo" method="post" action="/accesso-anticipato">
+            <form class="modulo" id="modulo-accesso" method="post" action="/accesso-anticipato">
               <fieldset>
                 <legend><span>1</span> L'associazione</legend>
                 <div class="campo">

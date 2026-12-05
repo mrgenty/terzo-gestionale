@@ -384,10 +384,89 @@
               <p>«Scarica dal cloud» direttamente dalla schermata di avvio del programma.</p>
             </li>
           </ul>
-          <p class="rivela spazio-sopra">
-            La beta del cloud funziona su invito; gli inviti non si chiedono da questo sito. Le novità sono pubblicate sul
-            <a href="https://github.com/mrgenty/terzo-gestionale">repository GitHub</a>.
-          </p>
+          <div id="accesso-anticipato" class="richiesta rivela">
+            <h3>Richiedi l'accesso anticipato</h3>
+            <p>
+              Raccontaci qualcosa della tua associazione: ti scriviamo quando c'è posto nella beta. I campi segnati
+              con * sono obbligatori.
+            </p>
+            <form class="modulo" method="post" action="/accesso-anticipato">
+              <fieldset>
+                <legend>L'associazione</legend>
+                <div class="campo largo">
+                  <label for="associazione">Nome dell'associazione *</label>
+                  <input id="associazione" name="associazione" type="text" required minlength="2" maxlength="120"
+                    autocomplete="organization" />
+                </div>
+                <div class="campo">
+                  <label for="tipo">Tipo di ente *</label>
+                  <select id="tipo" name="tipo" required>
+                    <option value="">Scegli…</option>
+                    <option value="aps">APS – promozione sociale</option>
+                    <option value="odv">ODV – volontariato</option>
+                    <option value="ets">Altro ente del Terzo settore</option>
+                    <option value="altro">Altro</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label for="comune">Comune e provincia *</label>
+                  <input id="comune" name="comune" type="text" required minlength="2" maxlength="80"
+                    placeholder="es. Modena (MO)" />
+                </div>
+                <div class="campo">
+                  <label for="soci">Numero di soci *</label>
+                  <select id="soci" name="soci" required>
+                    <option value="">Scegli…</option>
+                    <option value="fino-50">Fino a 50</option>
+                    <option value="51-200">Da 51 a 200</option>
+                    <option value="201-1000">Da 201 a 1.000</option>
+                    <option value="oltre-1000">Oltre 1.000</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label for="computer">Su quanti computer lo usereste</label>
+                  <select id="computer" name="computer">
+                    <option value="">Non so</option>
+                    <option value="1">1</option>
+                    <option value="2-3">2 o 3</option>
+                    <option value="oltre-3">Più di 3</option>
+                  </select>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Chi scrive</legend>
+                <div class="campo">
+                  <label for="nome">Nome e cognome *</label>
+                  <input id="nome" name="nome" type="text" required minlength="2" maxlength="80" autocomplete="name" />
+                </div>
+                <div class="campo">
+                  <label for="ruolo">Ruolo nell'associazione</label>
+                  <input id="ruolo" name="ruolo" type="text" maxlength="80" placeholder="es. tesoriere" />
+                </div>
+                <div class="campo largo">
+                  <label for="email">Email *</label>
+                  <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" />
+                </div>
+                <div class="campo largo">
+                  <label for="note">Come gestite oggi soci e contabilità?</label>
+                  <textarea id="note" name="note" rows="4" maxlength="1500"
+                    placeholder="es. fogli di calcolo, un altro programma, quaderno… e cosa vi aspettate dal cloud"></textarea>
+                </div>
+              </fieldset>
+              <div class="trappola" aria-hidden="true">
+                <label for="sito">Lascia vuoto questo campo</label>
+                <input id="sito" name="sito" type="text" tabindex="-1" autocomplete="off" />
+              </div>
+              <div class="consenso">
+                <input id="consenso" name="consenso" type="checkbox" value="si" required />
+                <label for="consenso">
+                  Ho letto la <a href="/privacy#modulo">privacy del sito</a> e acconsento all'uso di questi dati per
+                  essere ricontattato sulla beta del cloud. *
+                </label>
+              </div>
+              <button class="bottone" type="submit">Invia la richiesta</button>
+            </form>
+          </div>
         </div>
       </section>
     </main>

@@ -1,15 +1,19 @@
 # Sito pubblico – terzogestionale.app
 
-Sito di presentazione di Terzo Gestionale. È statico (HTML, CSS e un piccolo script) e viene pubblicato come
-**Worker Cloudflare con soli file statici** (static assets), senza codice lato server.
+Sito di presentazione di Terzo Gestionale. Le pagine sono statiche (HTML, CSS e un piccolo script) e vengono
+pubblicate come **Worker Cloudflare con file statici** (static assets). L'unico codice lato server è
+`src/index.js`, che riceve il modulo di richiesta di accesso anticipato al cloud e lo inoltra per email con
+Cloudflare Email Service; i dati del modulo non vengono salvati.
 
 ```
 sito/
-  wrangler.jsonc       configurazione del Worker (nome segnaposto)
+  wrangler.jsonc       configurazione del Worker
+  src/index.js         invio del modulo di accesso anticipato (POST /accesso-anticipato)
   public/              tutto quello che viene pubblicato
     index.html         pagina iniziale
     privacy.html       privacy del sito (servita come /privacy)
     404.html           pagina per gli indirizzi inesistenti
+    richiesta-*.html   esito dell'invio del modulo
     _headers           intestazioni HTTP (CSP, cache); non viene pubblicato come file
     assets/            stile.css, sito.js, font Inter (con licenza OFL)
     img/               schermate del programma in WebP (tema chiaro e scuro)
@@ -27,7 +31,7 @@ npx wrangler@4 dev
 ```
 
 Il sito è su <http://localhost:8787>. `wrangler dev` applica anche `_headers`, `/privacy` e la pagina 404 come in
-produzione. Per una prova veloce senza Wrangler basta aprire `public/index.html` nel browser, ma i percorsi che
+produzione; l'invio del modulo viene simulato e l'email non parte. Per una prova veloce senza Wrangler basta aprire `public/index.html` nel browser, ma i percorsi che
 iniziano con `/` (stile, immagini) funzionano solo con un server.
 
 ## Pubblicazione

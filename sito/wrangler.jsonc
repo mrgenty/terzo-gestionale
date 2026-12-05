@@ -1,7 +1,8 @@
-// Sito pubblico di Terzo Gestionale: un Worker con soli file statici (static assets), senza codice.
-// Il nome è un segnaposto: cambialo prima del primo deploy se preferisci un altro nome.
+// Sito pubblico di Terzo Gestionale: file statici (static assets) più un piccolo Worker che riceve il
+// modulo di richiesta di accesso anticipato al cloud e lo inoltra per email.
 {
   "name": "terzo-gestionale-sito",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   // Domini personalizzati: al deploy Cloudflare crea i record DNS e i certificati
   // (zona terzogestionale.app dell'account Cloudflare del progetto).
@@ -12,8 +13,16 @@
   ],
   "assets": {
     "directory": "./public",
+    "binding": "ASSETS",
     // /privacy serve privacy.html; gli indirizzi inesistenti mostrano 404.html con stato 404.
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
-  }
+    "not_found_handling": "404-page",
+    // Il Worker parte solo per l'invio del modulo; tutto il resto è servito direttamente dai file statici.
+    "run_worker_first": ["/accesso-anticipato"]
+  },
+  // Invio delle richieste via Cloudflare Email Service, solo verso l'indirizzo del progetto.
+  "send_email": [{ "name": "EMAIL", "allowed_destination_addresses": ["dev@terzogestionale.app"] }],
+  // Al massimo 5 invii al minuto per indirizzo IP.
+  "ratelimits": [{ "name": "LIMITE_RICHIESTE", "namespace_id": "1101", "simple": { "limit": 5, "period": 60 } }],
+  "observability": { "enabled": true }
 }

@@ -3,9 +3,13 @@
 {
   "name": "terzo-gestionale-sito",
   "compatibility_date": "2026-12-01",
-  // Dominio personalizzato: al deploy Cloudflare crea il record DNS e il certificato
-  // di terzogestionale.app (zona dell'account Cloudflare del progetto).
-  "routes": [{ "pattern": "terzogestionale.app", "custom_domain": true }],
+  // Domini personalizzati: al deploy Cloudflare crea i record DNS e i certificati
+  // (zona terzogestionale.app dell'account Cloudflare del progetto).
+  // mta-sts.terzogestionale.app serve la policy MTA-STS della posta (/.well-known/mta-sts.txt).
+  "routes": [
+    { "pattern": "terzogestionale.app", "custom_domain": true },
+    { "pattern": "mta-sts.terzogestionale.app", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./public",
     // /privacy serve privacy.html; gli indirizzi inesistenti mostrano 404.html con stato 404.

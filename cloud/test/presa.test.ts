@@ -367,6 +367,21 @@ describe('pulizia di R2', () => {
     expect(await runDurableObjectAlarm(o)).toBe(true);
     expect((await env.ARCHIVIO.list({ prefix: `enti/${ente}/` })).objects).toHaveLength(0);
   });
+
+  it('un’eliminazione ripetuta conserva il promemoria e l’allarme della pulizia finale', async () => {
+    const { a, ente } = await dueDispositivi();
+    await acquisisci(a, ente);
+    const o = env.ENTE.getByName(ente);
+    expect((await o.elimina()).ok).toBe(true);
+    // seconda eliminazione (ripetuta o contemporanea): lo stato vivo non c'è più
+    expect(await o.elimina()).toMatchObject({ ok: true, oggetti: 0 });
+    const resta = await runInDurableObject(o, async (_x, stato) => ({
+      promemoria: stato.storage.sql.exec('SELECT ente FROM eliminazione').toArray().length,
+      allarme: await stato.storage.getAlarm(),
+    }));
+    expect(resta.promemoria).toBe(1);
+    expect(resta.allarme).toEqual(expect.any(Number));
+  });
 });
 
 describe('quota e dimensioni', () => {

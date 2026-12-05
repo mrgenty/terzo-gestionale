@@ -2,7 +2,7 @@
 /** Cambio password e recupero con il codice di recupero. */
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { ruotaChiavi, statoChiavi } from '../src/account';
+import { nuovaSessione, ruotaChiavi, statoChiavi } from '../src/account';
 import { altroDispositivo, api, b64, nuovoEnte, registra } from './aiuti';
 
 describe('cambio password', () => {
@@ -205,6 +205,72 @@ describe('generazione delle chiavi dell’account', () => {
     ).toEqual(prima);
     expect((await api('GET', '/v1/account', undefined, u.token)).stato).toBe(200);
     expect((await api('GET', `/v1/enti/${e2}`, undefined, u.token)).stato).toBe(200);
+  });
+
+  it('un accesso verificato con le credenziali vecchie non crea una sessione dopo la rotazione', async () => {
+    const u = await registra();
+    const verificate = (await env.DB.prepare(
+      'SELECT generazione, impronta_accesso AS impronta FROM account WHERE id = ?',
+    )
+      .bind(u.account)
+      .first<{ generazione: number; impronta: string }>())!;
+    // cambio password completato tra la verifica e la creazione della sessione
+    const nuova = b64(32);
+    expect(
+      (
+        await api(
+          'POST',
+          '/v1/account/password',
+          { chiaveAccesso: u.chiaveAccesso, nuovaSale: b64(16), nuovaChiaveAccesso: nuova, enti: [] },
+          u.token,
+        )
+      ).stato,
+    ).toBe(200);
+    await expect(nuovaSessione(env, u.account, u.dispositivo, verificate)).rejects.toThrow(
+      /password è appena cambiata/,
+    );
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessioni WHERE account_id = ?')
+      .bind(u.account)
+      .first<{ n: number }>();
+    expect(n!.n).toBe(1); // solo quella di chi ha cambiato la password
+  });
+
+  it('un cambio password verificato prima di un’altra rotazione non la sovrascrive', async () => {
+    const u = await registra();
+    const altro = await altroDispositivo(u);
+    // «altro» verifica la chiave attuale (generazione 0)...
+    const verificata = 0;
+    // ...ma intanto «u» completa un cambio password (generazione 1)
+    const vincente = b64(32);
+    expect(
+      (
+        await api(
+          'POST',
+          '/v1/account/password',
+          { chiaveAccesso: u.chiaveAccesso, nuovaSale: b64(16), nuovaChiaveAccesso: vincente, enti: [] },
+          u.token,
+        )
+      ).stato,
+    ).toBe(200);
+    const ok = await ruotaChiavi(env, {
+      account: u.account,
+      attesa: { ...(await statoChiavi(env, u.account)), generazione: verificata },
+      nuovaSale: b64(16),
+      nuovaImpronta: 'e'.repeat(64),
+      chiavi: new Map(),
+      sessioneDaTenere: null,
+    });
+    expect(ok).toBe(false);
+    expect((await api('GET', '/v1/account', undefined, altro.token)).stato).toBe(401);
+    expect(
+      (
+        await api('POST', '/v1/accesso', {
+          email: u.email,
+          chiaveAccesso: vincente,
+          dispositivo: u.dispositivo,
+        })
+      ).stato,
+    ).toBe(200);
   });
 
   it('dopo il cambio password la sessione corrente attiva enti con la nuova generazione', async () => {

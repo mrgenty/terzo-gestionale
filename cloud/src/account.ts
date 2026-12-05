@@ -58,27 +58,41 @@ export async function autentica(req: Request, env: Env): Promise<Sessione> {
   return { ...s, impronta: imp };
 }
 
-async function nuovaSessione(env: Env, account: string, dispositivo: string) {
+/** Credenziali verificate: la sessione nasce solo se sono ancora quelle dell'account. */
+export interface Verificate {
+  generazione: number;
+  impronta: string;
+}
+
+const credenzialiCambiate = () =>
+  new ErroreApi(401, 'credenziali_errate', 'La password è appena cambiata: accedi con quella nuova.');
+
+export async function nuovaSessione(env: Env, account: string, dispositivo: string, v: Verificate) {
   const token = base64url(casuale(32));
   const scade = new Date(Date.now() + DURATA_SESSIONE_MS).toISOString();
-  await env.DB.batch([
-    // la sessione nasce con la generazione corrente delle chiavi dell'account
+  const [creata] = await env.DB.batch([
+    // la sessione nasce con la generazione delle chiavi verificata, e solo se nel frattempo
+    // nessun cambio password o recupero l'ha superata
     env.DB.prepare(
-      'INSERT INTO sessioni (impronta, account_id, dispositivo_id, scade, generazione) SELECT ?, ?, ?, ?, generazione FROM account WHERE id = ?',
-    ).bind(await sha256(token), account, dispositivo, scade, account),
+      `INSERT INTO sessioni (impronta, account_id, dispositivo_id, scade, generazione)
+       SELECT ?, ?, ?, ?, generazione FROM account WHERE id = ? AND generazione = ? AND impronta_accesso = ?`,
+    ).bind(await sha256(token), account, dispositivo, scade, account, v.generazione, v.impronta),
     env.DB.prepare('UPDATE dispositivi SET ultimo_uso = ? WHERE id = ?').bind(ora(), dispositivo),
     env.DB.prepare('DELETE FROM sessioni WHERE account_id = ? AND scade <= ?').bind(account, ora()),
   ]);
+  if (!creata.meta.changes) throw credenzialiCambiate();
   return { account, dispositivo, token, scade };
 }
 
 /** Verifica la chiave di accesso di un account (per le operazioni distruttive). */
-async function controllaChiave(env: Env, account: string, chiave: string) {
-  const r = await env.DB.prepare('SELECT impronta_accesso AS i FROM account WHERE id = ?')
+async function controllaChiave(env: Env, account: string, chiave: string): Promise<number> {
+  // impronta e generazione lette insieme: la generazione è quella delle credenziali verificate
+  const r = await env.DB.prepare('SELECT impronta_accesso AS i, generazione AS g FROM account WHERE id = ?')
     .bind(account)
-    .first<{ i: string }>();
+    .first<{ i: string; g: number }>();
   if (!r || !uguali(r.i, await impronta(chiave)))
     throw new ErroreApi(403, 'credenziali_errate', 'Chiave di accesso errata.');
+  return r.g;
 }
 
 // ---------- registrazione e accesso ----------
@@ -96,6 +110,7 @@ export async function registrazione(req: Request, env: Env): Promise<Response> {
   const dispositivo = nuovoId('dis');
   const adesso = ora();
   const impInvito = await sha256(invito);
+  const impAccesso = await impronta(chiave);
   let risultati: D1Result[];
   try {
     risultati = await env.DB.batch([
@@ -105,7 +120,7 @@ export async function registrazione(req: Request, env: Env): Promise<Response> {
          SELECT ?, ?, ?, ?, ? WHERE EXISTS (
            SELECT 1 FROM inviti WHERE impronta = ? AND usato_il IS NULL AND scade > ? AND (email IS NULL OR email = ?)
          )`,
-      ).bind(account, mail, sale, await impronta(chiave), adesso, impInvito, adesso, mail),
+      ).bind(account, mail, sale, impAccesso, adesso, impInvito, adesso, mail),
       env.DB.prepare(
         'UPDATE inviti SET usato_da = ?, usato_il = ? WHERE impronta = ? AND usato_il IS NULL AND EXISTS (SELECT 1 FROM account WHERE id = ?)',
       ).bind(account, adesso, impInvito, account),
@@ -120,7 +135,7 @@ export async function registrazione(req: Request, env: Env): Promise<Response> {
   }
   if (!risultati[0].meta.changes)
     throw new ErroreApi(403, 'invito_non_valido', 'Codice di invito non valido, già usato o scaduto.');
-  return json(await nuovaSessione(env, account, dispositivo), 201);
+  return json(await nuovaSessione(env, account, dispositivo, { generazione: 0, impronta: impAccesso }), 201);
 }
 
 /** Sale dell'account; per gli indirizzi sconosciuti un sale stabile ma finto (niente enumerazione). */
@@ -140,9 +155,11 @@ export async function accesso(req: Request, env: Env): Promise<Response> {
   const d = await leggiJson(req);
   const mail = leggiEmail(d);
   const chiave = base64(d, 'chiaveAccesso', 32, 32);
-  const a = await env.DB.prepare('SELECT id, impronta_accesso AS i FROM account WHERE email = ?')
+  const a = await env.DB.prepare(
+    'SELECT id, impronta_accesso AS i, generazione AS g FROM account WHERE email = ?',
+  )
     .bind(mail)
-    .first<{ id: string; i: string }>();
+    .first<{ id: string; i: string; g: number }>();
   const imp = await impronta(chiave);
   if (!a || !uguali(a.i, imp)) throw new ErroreApi(401, 'credenziali_errate', 'Email o password errate.');
 
@@ -172,7 +189,7 @@ export async function accesso(req: Request, env: Env): Promise<Response> {
       .bind(dispositivo, a.id, etichetta, ora(), ora())
       .run();
   }
-  return json(await nuovaSessione(env, a.id, dispositivo));
+  return json(await nuovaSessione(env, a.id, dispositivo, { generazione: a.g, impronta: imp }));
 }
 
 export async function uscita(env: Env, s: Sessione): Promise<Response> {
@@ -226,10 +243,11 @@ function chiaviPerEnte(d: Record<string, unknown>, campo: string, enti: string[]
 
 export async function cambiaPassword(req: Request, env: Env, s: Sessione): Promise<Response> {
   const d = await leggiJson(req);
-  await controllaChiave(env, s.account, base64(d, 'chiaveAccesso', 32, 32));
+  const generazione = await controllaChiave(env, s.account, base64(d, 'chiaveAccesso', 32, 32));
   const nuovaSale = base64(d, 'nuovaSale', 16, 64);
   const nuovaChiave = base64(d, 'nuovaChiaveAccesso', 32, 32);
-  const attesa = await statoChiavi(env, s.account);
+  // la rotazione parte dalla generazione delle credenziali verificate, non da una letta dopo
+  const attesa = { ...(await statoChiavi(env, s.account)), generazione };
   const chiavi = chiaviPerEnte(d, 'enti', attesa.enti, false);
   const ok = await ruotaChiavi(env, {
     account: s.account,

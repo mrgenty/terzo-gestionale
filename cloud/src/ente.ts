@@ -192,15 +192,15 @@ export class Ente extends DurableObject<Env> {
    */
   async elimina(ora = Date.now()): Promise<Esito<{ oggetti: number }>> {
     const r = this.riga();
-    const oggetti = r ? await this.svuotaPrefisso(r.ente) : 0;
+    // già eliminato (richiesta ripetuta o contemporanea): promemoria e allarme restano
+    if (!r) return { ok: true, oggetti: 0 };
+    const oggetti = await this.svuotaPrefisso(r.ente);
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.crea();
-    if (r) {
-      const fino = ora + DURATA_CARICAMENTO_MS;
-      this.sql.exec('INSERT INTO eliminazione (id, ente, fino) VALUES (1, ?, ?)', r.ente, fino);
-      await this.ctx.storage.setAlarm(fino);
-    }
+    const fino = ora + DURATA_CARICAMENTO_MS;
+    this.sql.exec('INSERT INTO eliminazione (id, ente, fino) VALUES (1, ?, ?)', r.ente, fino);
+    await this.ctx.storage.setAlarm(fino);
     return { ok: true, oggetti };
   }
 

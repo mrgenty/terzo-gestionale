@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   Building2,
   CalendarRange,
+  Cloud,
   Download,
   ImagePlus,
   Info,
@@ -49,6 +50,8 @@ import { piattaforma } from '@/platform';
 import { useSearchParams } from 'react-router-dom';
 import { aggiornamentiDisponibili, versioneInstallata } from '@/app/aggiornamenti';
 import { SchedaAggiornamenti } from './componenti/SchedaAggiornamenti';
+import { SchedaCloud } from './componenti/SchedaCloud';
+import { cloudDisponibile } from '@/app/cloud';
 import { Button } from '@/ui/button';
 import {
   Avviso,
@@ -97,6 +100,11 @@ export function Impostazioni() {
           <TabsTrigger value="normativa">
             <Scale /> Regole normative
           </TabsTrigger>
+          {cloudDisponibile() && (
+            <TabsTrigger value="cloud">
+              <Cloud /> Cloud
+            </TabsTrigger>
+          )}
           {aggiornamentiDisponibili() && (
             <TabsTrigger value="aggiornamenti">
               <Download /> Aggiornamenti
@@ -124,6 +132,11 @@ export function Impostazioni() {
         <TabsContent value="normativa">
           <SchedaNormativa />
         </TabsContent>
+        {cloudDisponibile() && (
+          <TabsContent value="cloud">
+            <SchedaCloud />
+          </TabsContent>
+        )}
         {aggiornamentiDisponibili() && (
           <TabsContent value="aggiornamenti">
             <SchedaAggiornamenti />

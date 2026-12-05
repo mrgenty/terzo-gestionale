@@ -43,6 +43,19 @@ Il server non controlla la crittografia, ma il protocollo la presuppone:
    blocco includono ente, numero di versione e posizione del blocco. Così il server non può riordinare, troncare o
    spacciare una versione vecchia per nuova. Il programma rifiuta numeri di versione più bassi dell'ultimo visto.
 
+Il client del programma è in `src-tauri/src/cloud/`: crittografia, rete e stato locale in Rust, così chiavi e
+richieste non passano dalla pagina. La logica di apertura e di sincronizzazione è in `src/app/cloud.ts`. In
+dettaglio:
+- Argon2id con 64 MiB, 3 passaggi e parallelismo 1; HKDF-SHA256 con etichette `terzo-gestionale/cloud/v1/...`;
+- pacchetti a blocchi da 1 MiB con intestazione `TGCLOUD1`;
+- codice di recupero di 32 byte più 3 di controllo, in base32 Crockford.
+
+La prova completa contro un server locale:
+
+```sh
+TG_CLOUD_SERVER=http://127.0.0.1:8787 TG_CLOUD_INVITI=<invito1> cargo test --manifest-path src-tauri/Cargo.toml flusso_completo
+```
+
 Il server conserva l'impronta dei segreti con un hash veloce. Basta perché sono segreti ad alta entropia:
 indovinare la password richiede comunque Argon2id per ogni tentativo.
 

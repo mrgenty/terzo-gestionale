@@ -232,6 +232,38 @@ computer e la controlla; solo se è tutto a posto installa la nuova versione e s
 convince, dalla stessa scheda puoi **ripristinare** un punto oppure **tornare alla versione precedente**. Il
 programma controlla da solo se ci sono novità (al massimo una volta al giorno): puoi disattivarlo.
 
+### Il cloud (facoltativo, beta su invito)
+
+In *Impostazioni › Cloud* puoi tenere una **copia cifrata** dell'ente fuori dal computer e lavorarci **da più
+PC, uno alla volta**. Il programma funziona benissimo anche senza.
+
+1. **Crea l'account** con il codice di invito, l'email e una password lunga (meglio una frase). La password non
+   si può recuperare dal server.
+2. Con l'ente aperto premi **Attiva il cloud per questo ente**. Compare il **codice di recupero**: salva il PDF,
+   stampalo e conservalo lontano dal computer. Ti serve se dimentichi la password; viene mostrato una sola volta.
+3. Da quel momento le modifiche vengono caricate **ogni 10 minuti e alla chiusura** dell'ente, oppure quando premi
+   **Carica adesso**.
+
+Tutto viene cifrato sul tuo computer prima di partire: chi gestisce il servizio non può leggere né i dati né il
+nome dell'ente.
+
+**Su un altro PC**: installa il programma, accedi con la stessa email e password (*Impostazioni › Cloud* oppure
+**Scarica dal cloud** nella schermata di avvio) e scarica l'ente.
+
+**Uno alla volta**: il PC che apre l'ente lo **prende in carico**. Se apri l'ente mentre è in uso su un altro PC,
+puoi scegliere tra due strade:
+- **Apri solo su questo PC**: le modifiche restano lì;
+- **Prendi in carico qui**: l'altro PC non potrà più caricare.
+
+Se un PC aveva modifiche mai caricate e nel cloud c'è una versione più recente, quelle modifiche non si perdono:
+vengono salvate come **ente separato**.
+
+**Versioni**: nel cloud restano le ultime 10. Con **Ripristina** torni a una di esse. Prima di sostituire i dati
+il programma fa sempre un backup; la versione ripristinata diventa poi la più recente.
+
+**Password dimenticata**: nella scheda *Password dimenticata* inserisci una nuova password e il codice di
+recupero di ogni ente. Gli enti per cui non hai il codice restano solo sui PC dove sono già presenti.
+
 ## 13. Importare da Excel
 
 Se tenevi soci o movimenti in un foglio Excel o CSV:

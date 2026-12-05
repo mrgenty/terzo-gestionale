@@ -2,6 +2,7 @@
 /** Servizio di backup: scrittura, verifica di integrità, rotazione, ripristino. */
 import { backupDaEliminare, nomeFileBackup, type MotivoBackup } from '@/domain/backup';
 import type { Db } from '@/data/db';
+import { MODIFICA_SOLO_LOCALE } from '@/data/repo/comune';
 import { leggiImpostazione, scriviImpostazione } from '@/data/repo/ente';
 import { verificaBackup } from '@/data/verificaBackup';
 import { piattaforma, type VoceEnte } from '@/platform';
@@ -46,10 +47,12 @@ export async function eseguiBackup(db: Db, voce: VoceEnte, denominazione: string
     const f = esistenti.find((e) => e.nome === n);
     if (f) await piattaforma.eliminaFileBackup(f.percorso).catch(() => undefined);
   }
-  await scriviImpostazione(db, 'backup', {
-    ...imp,
-    ultimo: { quando: new Date().toISOString(), percorso, motivo },
-  });
+  await scriviImpostazione(
+    db,
+    'backup',
+    { ...imp, ultimo: { quando: new Date().toISOString(), percorso, motivo } },
+    MODIFICA_SOLO_LOCALE,
+  );
   return percorso;
 }
 

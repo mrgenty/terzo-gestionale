@@ -3,6 +3,7 @@ import * as React from 'react';
 import {
   Building2,
   ChevronRight,
+  CloudDownload,
   FlaskConical,
   Loader2,
   Lock,
@@ -24,6 +25,8 @@ import { formatData } from '@/domain/date';
 import { piattaforma, type VoceEnte } from '@/platform';
 import { verificaPassword, type HashPassword } from '@/lib/password';
 import { Logo } from './Logo';
+import { cloudDisponibile } from './cloud';
+import { DialogoScaricaDalCloud } from './componenti/Cloud';
 
 export function Caricamento({ messaggio }: { messaggio?: string }) {
   return (
@@ -62,6 +65,10 @@ export function SelezioneEnte({
   onRimuovi: (v: VoceEnte) => Promise<void>;
 }) {
   const [daRimuovere, setDaRimuovere] = React.useState<VoceEnte | null>(null);
+  const [dalCloud, setDalCloud] = React.useState(false);
+  const scaricaDalCloud = cloudDisponibile() && (
+    <DialogoScaricaDalCloud aperto={dalCloud} onAperto={setDalCloud} onScaricato={onApri} />
+  );
   const [archivio, setArchivio] = React.useState('');
   React.useEffect(() => {
     void piattaforma.descrizioneArchivio().then(setArchivio);
@@ -108,6 +115,14 @@ export function SelezioneEnte({
             </span>
           </button>
         </div>
+        {cloudDisponibile() && (
+          <p className="mt-6 text-center">
+            <Button variant="link" onClick={() => setDalCloud(true)}>
+              <CloudDownload /> Hai già un ente nel cloud? Scaricalo su questo PC
+            </Button>
+          </p>
+        )}
+        {scaricaDalCloud}
         {piattaforma.tipo === 'browser' && (
           <Avviso tono="info" className="mt-8" titolo="Modalità browser">
             Stai usando la versione di prova nel browser: i dati restano solo in questo browser. Per l'uso
@@ -174,7 +189,13 @@ export function SelezioneEnte({
         <Button variant="outline" onClick={onDemo}>
           <FlaskConical /> Ente di esempio
         </Button>
+        {cloudDisponibile() && (
+          <Button variant="outline" onClick={() => setDalCloud(true)}>
+            <CloudDownload /> Scarica dal cloud
+          </Button>
+        )}
       </div>
+      {scaricaDalCloud}
       {archivio && <p className="mt-6 text-sm text-muted-foreground">Archivio: {archivio}</p>}
       <Conferma
         aperto={!!daRimuovere}

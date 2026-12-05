@@ -766,3 +766,66 @@ export function pdfElencoMorosi(
     'Elenco morosi',
   );
 }
+
+/** Foglio con il codice di recupero del cloud, da stampare e conservare con i documenti dell'ente. */
+export function pdfCodiceRecupero(
+  ente: Ente,
+  dati: { email: string; enteCloud: string; codice: string; server: string },
+): TDocumentDefinitions {
+  const p = (t: string): Content => ({ text: t, margin: [0, 0, 0, 7], alignment: 'justify' });
+  return lettera(
+    ente,
+    [
+      { text: 'CLOUD DI TERZO GESTIONALE', fontSize: 9, color: GRIGIO, bold: true },
+      { text: 'Codice di recupero', fontSize: 16, bold: true, margin: [0, 2, 0, 14] },
+      p(
+        'Questo codice serve se la password del cloud viene dimenticata. Senza password e senza questo codice le copie nel cloud non si possono più aprire: nessuno, nemmeno chi gestisce il servizio, può recuperarle, perché sono cifrate sul computer prima di essere inviate.',
+      ),
+      p(
+        'Conservalo con i documenti dell’ente, in un luogo sicuro e lontano dal computer. Chi ha il codice e l’email dell’account può impostare una nuova password.',
+      ),
+      {
+        table: {
+          widths: [110, '*'],
+          body: [
+            ['Account', { text: dati.email, bold: true }],
+            ['Identificativo ente', { text: dati.enteCloud, fontSize: 9.5 }],
+            ['Server', dati.server],
+            ['Creato il', formatDataEstesa(oggiISO())],
+          ],
+        },
+        layout: 'noBorders',
+        margin: [0, 10, 0, 16],
+      },
+      {
+        table: {
+          widths: ['*'],
+          body: [
+            [
+              {
+                text: dati.codice
+                  .split('-')
+                  .reduce<string[]>((righe, g, i) => {
+                    if (i % 7 === 0) righe.push(g);
+                    else righe[righe.length - 1] += `  ${g}`;
+                    return righe;
+                  }, [])
+                  .join('\n'),
+                fontSize: 15,
+                bold: true,
+                alignment: 'center',
+                lineHeight: 1.6,
+                margin: [0, 12, 0, 12],
+              },
+            ],
+          ],
+        },
+        margin: [0, 0, 0, 16],
+      },
+      p(
+        'Per usarlo: nel programma, Impostazioni › Cloud (o «Scarica dal cloud» nell’elenco degli enti) › Password dimenticata. Servono l’email dell’account, l’identificativo dell’ente e il codice. Le lettere O e I si possono scrivere anche come 0 e 1; trattini e spazi non contano.',
+      ),
+    ],
+    'Codice di recupero del cloud',
+  );
+}

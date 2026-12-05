@@ -41,12 +41,12 @@ export async function leggiImpostazione<T>(db: Db, chiave: string, predefinito: 
   }
 }
 
-export async function scriviImpostazione(db: Db, chiave: string, valore: unknown) {
+export async function scriviImpostazione(db: Db, chiave: string, valore: unknown, notifica = 'impostazioni') {
   await db.execute(
     'INSERT INTO impostazioni (chiave, valore) VALUES (?, ?) ON CONFLICT(chiave) DO UPDATE SET valore = excluded.valore',
     [chiave, JSON.stringify(valore)],
   );
-  notificaModifica('impostazioni');
+  notificaModifica(notifica);
 }
 
 export async function parametriNormativi(db: Db): Promise<ParametriNormativi> {

@@ -3,6 +3,23 @@
 Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
 [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+### Aggiunto
+
+- **Cloud facoltativo (beta gratuita, su invito)** in Impostazioni › Cloud: copia cifrata end-to-end degli enti
+  per lavorare da più PC, uno alla volta, e avere punti di ripristino fuori dal computer. Tutto viene cifrato sul
+  PC (Argon2id, XChaCha20-Poly1305): il server non legge né i dati né i nomi degli enti.
+  - Account con invito; il nome del PC è visibile solo agli altri tuoi dispositivi.
+  - Attivazione per ente con **codice di recupero** da stampare (PDF) se si dimentica la password.
+  - Presa in carico all'apertura. Se l'ente è in uso altrove si può lavorare solo in locale o prenderlo in carico.
+    Caricamento ogni 10 minuti e alla chiusura, oppure con «Carica adesso».
+  - Ultime 10 versioni ripristinabili. Prima di sostituire i dati locali, il programma fa sempre un backup.
+  - Se una versione più recente del cloud trova modifiche mai caricate su questo PC, queste vengono salvate come
+    ente separato.
+  - «Scarica dal cloud» dalla schermata di avvio, elenco dei dispositivi, cambio password, recupero con i codici.
+  - Protocollo e server: cloud/README.md.
+
 ## [0.3.0] – 2026-12-05 (alpha)
 
 Aggiorna lo schema del database alla versione 4: all'apertura viene fatto prima un backup verificato. È la prima

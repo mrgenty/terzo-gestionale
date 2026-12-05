@@ -235,16 +235,18 @@ export async function ripristinaPunto(
   const { punto: sicurezza } = await creaPuntoRipristino(aperto, 'prima-ripristino', null, [punto.nome]);
 
   if (aperto) await aperto.db.close();
-  const sostituiti: VoceEnte[] = [];
+  // anche l'archivio la cui sostituzione fallisce va riportato indietro: la scrittura può averlo
+  // modificato a metà (o averne già eliminato il file -wal)
+  const toccati: VoceEnte[] = [];
   try {
     for (const { voce, bytes } of daSostituire) {
+      toccati.push(voce);
       await piattaforma.sostituisciDb(voce, bytes);
-      sostituiti.push(voce);
     }
   } catch (e) {
     const motivo = (e as Error)?.message ?? String(e);
     const nonAnnullati: string[] = [];
-    for (const voce of sostituiti) {
+    for (const voce of toccati) {
       const copia = sicurezza.manifesto.enti.find((c) => c.id === voce.id);
       try {
         if (!copia) throw new Error('copia di sicurezza assente');
@@ -256,11 +258,11 @@ export async function ripristinaPunto(
     if (aperto) await riapri().catch(() => undefined);
     throw new Error(
       nonAnnullati.length
-        ? `Ripristino interrotto (${motivo}). Questi enti sono rimasti allo stato del punto: ${nonAnnullati.join(', ')}. Lo stato precedente è nel punto di ripristino «Prima di un ripristino» appena creato.`
+        ? `Ripristino interrotto (${motivo}). Questi enti potrebbero non essere tornati allo stato precedente: ${nonAnnullati.join(', ')}. Lo stato precedente è nel punto di ripristino «Prima di un ripristino» appena creato: ripristinalo appena possibile.`
         : `Ripristino annullato (${motivo}): nessun ente è stato modificato.`,
     );
   }
-  return { ripristinati: sostituiti.map((v) => v.denominazione), mancanti };
+  return { ripristinati: toccati.map((v) => v.denominazione), mancanti };
 }
 
 // ---------- controllo e installazione

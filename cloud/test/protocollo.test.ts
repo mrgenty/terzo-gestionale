@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-import { env } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import {
   altroDispositivo,
@@ -325,6 +325,29 @@ describe('enti e versioni', () => {
         .first<{ n: number }>();
       expect(n!.n).toBe(0);
     }
+  });
+
+  it('rifiuta i corpi JSON troppo grandi anche senza Content-Length, senza leggerli tutti', async () => {
+    let inviati = 0;
+    const corpo = new ReadableStream<Uint8Array>({
+      pull(c) {
+        // flusso potenzialmente infinito: si ferma solo se il server smette di leggere
+        if (inviati >= 10 * 1024 * 1024) return c.close();
+        inviati += 16 * 1024;
+        c.enqueue(new Uint8Array(16 * 1024).fill(32));
+      },
+    });
+    const r = await exports.default.fetch(
+      new Request('https://api.terzogestionale.app/v1/accesso', {
+        method: 'POST',
+        headers: { 'cf-connecting-ip': '198.51.100.7' },
+        body: corpo,
+        duplex: 'half',
+      } as RequestInit),
+    );
+    expect(r.status).toBe(413);
+    expect(((await r.json()) as { errore: string }).errore).toBe('richiesta_troppo_grande');
+    expect(inviati).toBeLessThan(1024 * 1024);
   });
 
   it('risponde con errori JSON per indirizzi e metodi sconosciuti', async () => {

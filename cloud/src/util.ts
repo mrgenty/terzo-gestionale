@@ -29,10 +29,32 @@ const MAX_CORPO_JSON = 64 * 1024;
 
 /** Legge un corpo JSON piccolo (le richieste dell'API non trasportano mai dati degli enti). */
 export async function leggiJson(req: Request): Promise<Record<string, unknown>> {
+  const troppo = () => new ErroreApi(413, 'richiesta_troppo_grande', 'Richiesta troppo grande.');
   const lunghezza = Number(req.headers.get('content-length') ?? '0');
-  if (lunghezza > MAX_CORPO_JSON) throw nonValida('Richiesta troppo grande.');
-  const testo = await req.text();
-  if (testo.length > MAX_CORPO_JSON) throw nonValida('Richiesta troppo grande.');
+  if (lunghezza > MAX_CORPO_JSON) throw troppo();
+  // lettura a pezzi: anche senza Content-Length (es. chunked) non si accumula oltre il limite
+  const parti: Uint8Array[] = [];
+  let letti = 0;
+  if (req.body) {
+    const lettore = req.body.getReader();
+    for (;;) {
+      const { done, value } = await lettore.read();
+      if (done) break;
+      letti += value.byteLength;
+      if (letti > MAX_CORPO_JSON) {
+        await lettore.cancel();
+        throw troppo();
+      }
+      parti.push(value);
+    }
+  }
+  const byte = new Uint8Array(letti);
+  let pos = 0;
+  for (const x of parti) {
+    byte.set(x, pos);
+    pos += x.byteLength;
+  }
+  const testo = new TextDecoder().decode(byte);
   if (!testo) return {};
   let dati: unknown;
   try {

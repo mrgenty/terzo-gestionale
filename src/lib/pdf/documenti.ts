@@ -9,7 +9,7 @@ import { ETICHETTE_ORGANO } from '@/domain/config/modelliVerbali';
 import { CAUSE_CESSAZIONE } from '@/domain/soci';
 import { nomePersona, type Ente, type Persona, type Verbale } from '@/domain/types';
 import type { SocioEsteso } from '@/data/repo/soci';
-import type { VolontarioEsteso } from '@/data/repo/registri';
+import type { EsitoVerificaRegistro, VolontarioEsteso } from '@/data/repo/registri';
 import type { DonazioneEstesa } from '@/data/repo/registri';
 
 const GRIGIO = '#666666';
@@ -364,7 +364,11 @@ export function pdfLibroSoci(ente: Ente, soci: SocioEsteso[]): TDocumentDefiniti
   };
 }
 
-export function pdfRegistroVolontari(ente: Ente, volontari: VolontarioEsteso[]): TDocumentDefinitions {
+export function pdfRegistroVolontari(
+  ente: Ente,
+  volontari: VolontarioEsteso[],
+  verifica?: EsitoVerificaRegistro,
+): TDocumentDefinitions {
   return {
     pageSize: 'A4',
     pageOrientation: 'landscape',
@@ -402,8 +406,8 @@ export function pdfRegistroVolontari(ente: Ente, volontari: VolontarioEsteso[]):
               'Fine',
               'Attività e assicurazione',
             ].map((t) => ({ text: t, bold: true })),
-            ...volontari.map((v, i) => [
-              { text: String(i + 1), alignment: 'right' as const },
+            ...volontari.map((v) => [
+              { text: String(v.numero), alignment: 'right' as const },
               v.nominativo,
               v.persona.codiceFiscale ?? '',
               [v.persona.luogoNascita, formatData(v.persona.dataNascita)].filter(Boolean).join(', '),
@@ -415,6 +419,20 @@ export function pdfRegistroVolontari(ente: Ente, volontari: VolontarioEsteso[]):
           ],
         },
         layout: layoutLibro,
+      },
+      {
+        margin: [0, 12, 0, 0],
+        fontSize: 7.5,
+        color: GRIGIO,
+        stack: [
+          `Stampato il ${formatData(oggiISO())}. I numeri di iscrizione sono progressivi e non vengono riassegnati; le iscrizioni non si eliminano e ogni modifica è conservata nello storico del programma.`,
+          verifica
+            ? verifica.integro
+              ? `Verifica di integrità dello storico: superata (${verifica.voci} voci). Impronta SHA-256 dell'ultima voce: ${verifica.ultimaImpronta ?? '—'}`
+              : `ATTENZIONE: la verifica di integrità dello storico NON è superata. ${verifica.problemi.join(' ')}`
+            : '',
+          'Tenuta in forma elettronica (DM 6/10/2021, art. 3; art. 2215-bis c.c.): per la data certa sottoscrivere questo documento con firma digitale e marca temporale, oppure trascrivere il registro su un registro numerato e vidimato.',
+        ],
       },
     ],
   };
@@ -644,7 +662,7 @@ export function pdfInformativaPrivacy(ente: Ente): TDocumentDefinitions {
       ),
       h('5. Comunicazione dei dati'),
       p(
-        'I dati non sono diffusi. Possono essere comunicati a compagnie assicurative, consulenti, enti pubblici e al RUNTS quando necessario per gli scopi sopra indicati o per obbligo di legge. I dati sono conservati su computer dell’ente, senza servizi cloud.',
+        'I dati non sono diffusi. Possono essere comunicati a compagnie assicurative, consulenti, enti pubblici e al RUNTS quando necessario per gli scopi sopra indicati o per obbligo di legge. I dati sono conservati sui computer dell’ente. Se le copie di sicurezza sono salvate in una cartella sincronizzata con un servizio di archiviazione online, il fornitore del servizio tratta i dati per conto dell’ente come responsabile del trattamento (art. 28 GDPR).',
       ),
       h('6. Diritti dell’interessato'),
       p(

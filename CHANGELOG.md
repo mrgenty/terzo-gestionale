@@ -3,6 +3,41 @@
 Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
 [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+Aggiorna lo schema del database alla versione 4: all'apertura viene fatto prima un backup verificato.
+
+### Corretto (normativa)
+
+- **Deposito del bilancio al RUNTS entro 180 giorni dalla chiusura dell'esercizio**, non più entro il 30 giugno
+  (art. 48 c. 3 CTS come modificato dalla L. 104/2024; Circ. Lavoro 6/2024): 29 giugno per l'esercizio solare,
+  28 negli anni bisestili. Aggiornati scadenzario, verbale tipo, ente demo e manuale.
+- **Registro dei volontari inalterabile** (DM 6/10/2021, art. 3; art. 2215-bis c.c.): numero di iscrizione
+  progressivo e stabile, iscrizioni non più eliminabili (la cancellazione è la data di fine attività), storico in
+  sola aggiunta di iscrizioni, modifiche, cancellazioni e riattivazioni con impronte SHA-256 concatenate e
+  verifica di integrità. Il PDF riporta numero, esito della verifica, impronta e come ottenere la data certa.
+- **Modello D**: in calce l'annotazione dell'art. 13 c. 6 e il riquadro del rendiconto dell'art. 48 c. 3, come
+  nel modello ministeriale, con i testi dell'ente (scheda «Note in calce», prima solo per il Mod. E).
+
+### Aggiunto
+
+- Test del DM 107/2021 sulle attività diverse (30% delle entrate o 66% dei costi, figurativi compresi) nei
+  controlli di chiusura e nelle note in calce, con testo proposto per l'annotazione.
+- Riquadro «Deposito al RUNTS» nel rendiconto: scadenza, valore del campo «Totale ricavi/entrate» (intero
+  arrotondato all'unità superiore, D.D. Lavoro 249/2026) e indicazioni su PDF/A e firma digitale.
+- Scadenza per la pubblicazione dei contributi pubblici da 10.000 € (L. 124/2017, art. 1 c. 125) e avviso
+  sull'obbligo dell'art. 14 c. 2 CTS per entrate oltre 100.000 €.
+- Metodo di pagamento «PayPal, Satispay o altro pagamento elettronico tracciabile» per le donazioni.
+- Ricevute: dicitura di esenzione dall'imposta di bollo (art. 82 c. 5 CTS).
+
+### Modificato
+
+- Informativa privacy: niente più «senza servizi cloud»; spiega il caso della cartella dei backup sincronizzata.
+- `SHA256SUMS.txt` usa gli stessi nomi dei file pubblicati su GitHub (con il punto al posto dello spazio), così
+  `sha256sum -c` funziona. Editore degli installatori: «Michele Gentilini».
+- Dipendenze aggiornate senza vulnerabilità note (`npm audit`: 0): react-router-dom 7.18.7, zod 4.6.7, vite
+  7.3.8, vitest 4.1.12, Playwright 1.65.2, typescript-eslint 8.74.0; override di cross-spawn, ws, uuid e tar.
+
 ## [0.2.1] – 2026-12-04 (alpha)
 
 Versione di correzione: nessuna modifica allo schema del database. I nuovi backup automatici hanno nel nome

@@ -31,6 +31,13 @@ export async function scadenzario(db: Db): Promise<VoceScadenzario[]> {
     ),
     leggiImpostazione<number>(db, 'mesiApprovazione', 4),
   ]);
+  const contributi = await db.select<{ esercizio: string; dataFine: string; importo: number }>(
+    `SELECT e.nome AS esercizio, e.dataFine, COALESCE(SUM(m.importo), 0) AS importo
+       FROM esercizi e
+       JOIN movimenti m ON m.data BETWEEN e.dataInizio AND e.dataFine AND m.tipo = 'entrata'
+       JOIN categorie c ON c.id = m.categoriaId AND c.voceD IN ('EA8', 'EB4')
+      GROUP BY e.id`,
+  );
   const auto = scadenzeAutomatiche({
     esercizi,
     scadenzaCariche: cariche,
@@ -38,6 +45,7 @@ export async function scadenzario(db: Db): Promise<VoceScadenzario[]> {
     scadenzePolizze: polizze,
     quote,
     mesiApprovazione: mesi,
+    contributiPubblici: contributi.map((c) => ({ ...c, importo: Number(c.importo) })),
   });
   const [annualita, documenti, attivita] = await Promise.all([
     elencoCinquePerMille(db),

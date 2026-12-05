@@ -3,8 +3,8 @@
  * Scadenzario: scadenze calcolate automaticamente dai dati (bilancio, RUNTS, 5 per mille,
  * assicurazioni, cariche, quote) + scadenze inserite dall'utente.
  */
-import { DEPOSITO_RUNTS, MESI_APPROVAZIONE_BILANCIO } from './config/normativa';
-import { aggiungiMesi, differenzaGiorni, formatData, type DataISO } from './date';
+import { GIORNI_DEPOSITO_RUNTS, MESI_APPROVAZIONE_BILANCIO } from './config/normativa';
+import { aggiungiGiorni, aggiungiMesi, differenzaGiorni, formatData, type DataISO } from './date';
 import type { Scadenza } from './types';
 
 export type ScadenzaCalcolata = Omit<Scadenza, 'id' | 'completata'> & { chiave: string; automatica: true };
@@ -19,13 +19,32 @@ export interface ContestoScadenze {
   scadenzePolizze: { data: DataISO; compagnia: string | null }[];
   quote: { esercizio: string; scadenza: DataISO }[];
   mesiApprovazione?: number;
+  /** Contributi pubblici incassati in ogni esercizio (voci EA8 + EB4), per l'obbligo della L. 124/2017. */
+  contributiPubblici?: { esercizio: string; dataFine: DataISO; importo: number }[];
 }
 
-/** 30 giugno successivo alla fine dell'esercizio (art. 48 c. 3 CTS). */
+/**
+ * Trasparenza delle erogazioni pubbliche (L. 124/2017, art. 1 c. 125): chi nell'esercizio ha ricevuto
+ * almeno 10.000 € di contributi pubblici non corrispettivi li pubblica sul sito entro il 30 giugno
+ * successivo (criterio di cassa). Sanzione: 1% degli importi, minimo 2.000 €.
+ */
+export const SOGLIA_TRASPARENZA_CONTRIBUTI = 10_000_00;
+
+export function scadenzaTrasparenzaContributi(dataFine: DataISO): DataISO {
+  return `${Number(dataFine.slice(0, 4)) + 1}-06-30`;
+}
+
+/** Ultimo giorno per il deposito al RUNTS: 180 giorni dalla chiusura dell'esercizio (art. 48 c. 3 CTS). */
 export function scadenzaDepositoRunts(dataFine: DataISO): DataISO {
-  const anno = Number(dataFine.slice(0, 4));
-  const stessoAnno = `${anno}-${String(DEPOSITO_RUNTS.mese).padStart(2, '0')}-${String(DEPOSITO_RUNTS.giorno).padStart(2, '0')}`;
-  return dataFine < stessoAnno ? stessoAnno : `${anno + 1}${stessoAnno.slice(4)}`;
+  return aggiungiGiorni(dataFine, GIORNI_DEPOSITO_RUNTS);
+}
+
+/**
+ * Campo «Totale ricavi/entrate» della pratica di deposito del bilancio: totale entrate della gestione,
+ * intero arrotondato all'unità superiore (D.D. Lavoro 249/2026, allegato tecnico § 3: 125.000,16 = 125001).
+ */
+export function valoreCampoTotaleEntrate(totaleEntrate: number): number {
+  return Math.ceil(totaleEntrate / 100);
 }
 
 export function scadenzeAutomatiche(ctx: ContestoScadenze): ScadenzaCalcolata[] {
@@ -45,10 +64,22 @@ export function scadenzeAutomatiche(ctx: ContestoScadenze): ScadenzaCalcolata[] 
       chiave: `runts-${es.nome}`,
       titolo: `Deposito bilancio ${es.nome} al RUNTS`,
       descrizione:
-        'Deposito del bilancio approvato sul Registro unico nazionale del Terzo settore (art. 48 c. 3 CTS).',
+        "Deposito del bilancio approvato sul Registro unico nazionale del Terzo settore entro 180 giorni dalla chiusura dell'esercizio (art. 48 c. 3 CTS). Gli allegati vanno in PDF/A e firmati digitalmente.",
       data: scadenzaDepositoRunts(es.dataFine),
       ricorrenza: 'nessuna',
       categoria: 'runts',
+      automatica: true,
+    });
+  }
+  for (const c of ctx.contributiPubblici ?? []) {
+    if (c.importo < SOGLIA_TRASPARENZA_CONTRIBUTI) continue;
+    out.push({
+      chiave: `trasparenza-${c.esercizio}`,
+      titolo: `Pubblicazione dei contributi pubblici ${c.esercizio}`,
+      descrizione: `Nell'esercizio ${c.esercizio} l'ente ha incassato ${(c.importo / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })} di contributi da enti pubblici: pubblica sul sito (o sulla pagina social) ente erogante, importo e causale entro il 30 giugno (L. 124/2017, art. 1 c. 125). Verifica anche eventuali vantaggi in natura (es. locali concessi gratuitamente).`,
+      data: scadenzaTrasparenzaContributi(c.dataFine),
+      ricorrenza: 'nessuna',
+      categoria: 'fiscale',
       automatica: true,
     });
   }

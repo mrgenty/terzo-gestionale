@@ -299,7 +299,10 @@ export function documentoModelloD(
     titoloFigurativi: L.figurativiTitolo,
     figurativi: tabellaFigurativi(cor.figurativi, prec?.figurativi ?? null, L),
     notaFigurativi: L.notaFigurativi,
-    sezioniTesto: [],
+    sezioniTesto: [
+      { titolo: L.annotazione13Titolo, testo: L.annotazione13Testo },
+      { titolo: L.rendiconto48Titolo, testo: L.rendiconto48Testo },
+    ],
   };
 }
 

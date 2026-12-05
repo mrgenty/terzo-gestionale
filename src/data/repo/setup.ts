@@ -117,7 +117,10 @@ export async function caricaDemo(db: Db, oggi: DataISO = oggiISO()) {
       contoId: conti.get(p.conto)!,
     });
   }
-  for (const { persona, ...v } of demo.volontari) {
+  // in ordine di data di inizio, così i numeri di iscrizione seguono l'ordine cronologico
+  for (const { persona, ...v } of [...demo.volontari].sort((a, b) =>
+    a.dataInizio.localeCompare(b.dataInizio),
+  )) {
     await salvaVolontario(db, {
       ...v,
       personaId: persone.get(persona)!,

@@ -399,6 +399,43 @@ CREATE TABLE turniPartecipazioni (
 );
 `,
   },
+  {
+    versione: 4,
+    descrizione:
+      'Registro dei volontari inalterabile: numero di iscrizione, storico concatenato, niente cancellazioni',
+    sql: `
+ALTER TABLE volontari ADD COLUMN numero INTEGER;
+UPDATE volontari SET numero = (
+  SELECT COUNT(*) FROM volontari v2
+   WHERE v2.dataInizio < volontari.dataInizio OR (v2.dataInizio = volontari.dataInizio AND v2.id <= volontari.id)
+);
+CREATE UNIQUE INDEX ux_volontari_numero ON volontari(numero);
+
+CREATE TABLE volontariStorico (
+  id INTEGER PRIMARY KEY,
+  volontarioId INTEGER NOT NULL REFERENCES volontari(id),
+  quando TEXT NOT NULL,
+  operazione TEXT NOT NULL CHECK (operazione IN ('iscrizione','modifica','cancellazione','riattivazione')),
+  dati TEXT NOT NULL,
+  impronta TEXT NOT NULL UNIQUE
+);
+CREATE INDEX ix_volontariStorico_volontario ON volontariStorico(volontarioId);
+
+CREATE TRIGGER tr_volontari_no_delete BEFORE DELETE ON volontari BEGIN
+  SELECT RAISE(ABORT, 'Le iscrizioni nel registro dei volontari non si eliminano: indica la data di fine attività.');
+END;
+CREATE TRIGGER tr_volontari_numero BEFORE UPDATE OF numero ON volontari
+  WHEN OLD.numero IS NOT NULL AND NEW.numero IS NOT OLD.numero BEGIN
+  SELECT RAISE(ABORT, 'Il numero di iscrizione nel registro dei volontari non si modifica.');
+END;
+CREATE TRIGGER tr_volontariStorico_no_update BEFORE UPDATE ON volontariStorico BEGIN
+  SELECT RAISE(ABORT, 'Lo storico del registro dei volontari non si modifica.');
+END;
+CREATE TRIGGER tr_volontariStorico_no_delete BEFORE DELETE ON volontariStorico BEGIN
+  SELECT RAISE(ABORT, 'Lo storico del registro dei volontari non si cancella.');
+END;
+`,
+  },
 ];
 
 export const VERSIONE_SCHEMA = MIGRAZIONI[MIGRAZIONI.length - 1].versione;

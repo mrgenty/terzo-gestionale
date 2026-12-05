@@ -13,6 +13,7 @@ import {
 } from './comune';
 import { leggiPersona } from './soci';
 import { istruzioneMovimento } from './movimenti';
+import { scritturaPersonaConStorico } from './registri';
 
 export async function legamiPersona(db: Db, personaId: number): Promise<LegamiPersona> {
   const conta = async (sql: string) => (await db.select<{ n: number }>(sql, [personaId]))[0].n > 0;
@@ -61,7 +62,8 @@ export async function anonimizzaPersona(db: Db, personaId: number) {
   const piano = pianoAnonimizzazione(await legamiPersona(db, personaId));
   const nuova = applicaAnonimizzazione(persona, piano);
   const { id: _id, ...valori } = nuova;
-  await db.batch([
+  // se è un volontario, l'anonimizzazione resta nello storico del registro (stessa transazione)
+  await scritturaPersonaConStorico(db, personaId, nuova, [
     istruzioneUpdate('persone', personaId, { ...valori, anonimizzata: nuova.anonimizzata ? 1 : 0 }),
     { sql: 'DELETE FROM consensi WHERE personaId = ?', params: [personaId] },
     // nelle controparti dei movimenti resta il nome solo se la persona non è stata anonimizzata completamente

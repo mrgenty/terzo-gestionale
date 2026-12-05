@@ -28,6 +28,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Michele Gentilini",
     "category": "Business",
     "shortDescription": "Gestionale per Enti del Terzo Settore",
     "longDescription": "Gestionale desktop gratuito, offline e open source per APS, ODV ed Enti del Terzo Settore italiani: soci, prima nota, rendiconti Modello D ed E.",

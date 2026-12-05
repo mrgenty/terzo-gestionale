@@ -17,7 +17,12 @@ import { codiceFiscalePersonaValido, ibanValido, partitaIvaValida } from './vali
 import { codiceFiscaleFittizio } from './demo';
 import { morosi, situazioneQuote, statoSocioAl } from './soci';
 import { verificaAssicurazioni } from './volontari';
-import { scadenzaDepositoRunts, scadenzeAutomatiche, prossimeScadenze } from './scadenze';
+import {
+  scadenzaDepositoRunts,
+  scadenzeAutomatiche,
+  prossimeScadenze,
+  valoreCampoTotaleEntrate,
+} from './scadenze';
 import { contenutoRicevuta } from './ricevute';
 import type { Persona } from './types';
 
@@ -340,10 +345,30 @@ describe('volontari', () => {
 });
 
 describe('scadenze', () => {
-  it('deposito RUNTS entro il 30 giugno successivo', () => {
-    expect(scadenzaDepositoRunts('2025-12-31')).toBe('2026-06-30');
-    expect(scadenzaDepositoRunts('2026-06-30')).toBe('2027-06-30');
-    expect(scadenzaDepositoRunts('2026-03-31')).toBe('2026-06-30');
+  it('deposito RUNTS entro 180 giorni dalla chiusura (L. 104/2024)', () => {
+    expect(scadenzaDepositoRunts('2025-12-31')).toBe('2026-06-29');
+    expect(scadenzaDepositoRunts('2027-12-31')).toBe('2028-06-28'); // 2028 bisestile
+    expect(scadenzaDepositoRunts('2026-06-30')).toBe('2026-12-27');
+    expect(scadenzaDepositoRunts('2026-03-31')).toBe('2026-09-27');
+  });
+  it('campo «Totale ricavi/entrate» del deposito: intero arrotondato per eccesso', () => {
+    expect(valoreCampoTotaleEntrate(125_000_16)).toBe(125_001);
+    expect(valoreCampoTotaleEntrate(125_000_00)).toBe(125_000);
+    expect(valoreCampoTotaleEntrate(0)).toBe(0);
+  });
+  it('trasparenza dei contributi pubblici dai 10.000 € (L. 124/2017)', () => {
+    const s = scadenzeAutomatiche({
+      esercizi: [],
+      scadenzaCariche: null,
+      incassi5xMille: [],
+      scadenzePolizze: [],
+      quote: [],
+      contributiPubblici: [
+        { esercizio: '2025', dataFine: '2025-12-31', importo: 10_000_00 },
+        { esercizio: '2024', dataFine: '2024-12-31', importo: 9_999_99 },
+      ],
+    });
+    expect(s.map((x) => [x.chiave, x.data])).toEqual([['trasparenza-2025', '2026-06-30']]);
   });
   it('genera e ordina le scadenze', () => {
     const s = scadenzeAutomatiche({

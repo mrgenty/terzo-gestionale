@@ -28,9 +28,15 @@ import {
 import { elencoMovimenti, type MovimentoEsteso } from '@/data/repo/movimenti';
 import { salvaFigurativo } from '@/data/repo/registri';
 import { avvisoScelta } from '@/domain/ammissibilita';
+import {
+  formatQuota,
+  testoAnnotazioneAttivitaDiverse,
+  verificaAttivitaDiverse,
+} from '@/domain/attivitaDiverse';
 import { documentoModelloD, documentoModelloE, type Riga } from '@/domain/rendiconto/documento';
 import { ETICHETTE_E } from '@/domain/config/modelloE';
 import { FONTI } from '@/domain/config/normativa';
+import { scadenzaDepositoRunts, valoreCampoTotaleEntrate } from '@/domain/scadenze';
 import { formatData } from '@/domain/date';
 import { formatEuro, parseEuro } from '@/domain/money';
 import type { Esercizio } from '@/domain/types';
@@ -190,7 +196,7 @@ export function Rendiconti() {
             <Scale /> Quadratura
           </TabsTrigger>
           <TabsTrigger value="figurativi">Figurativi</TabsTrigger>
-          {modello === 'E' && <TabsTrigger value="note">Note in calce</TabsTrigger>}
+          <TabsTrigger value="note">Note in calce</TabsTrigger>
           <TabsTrigger value="checklist">
             Pronto per l'approvazione{' '}
             {analisi.checklist.every((c) => c.ok) ? (
@@ -218,11 +224,9 @@ export function Rendiconti() {
         <TabsContent value="figurativi">
           <Figurativi analisi={analisi} esercizio={esercizio} />
         </TabsContent>
-        {modello === 'E' && (
-          <TabsContent value="note">
-            <NoteInCalce esercizio={esercizio} testi={testi} />
-          </TabsContent>
-        )}
+        <TabsContent value="note">
+          <NoteInCalce esercizio={esercizio} testi={testi} analisi={analisi} />
+        </TabsContent>
         <TabsContent value="checklist">
           <Card className="max-w-3xl">
             <CardHeader
@@ -260,6 +264,7 @@ export function Rendiconti() {
               )}
             </div>
           </Card>
+          <DepositoRunts analisi={analisi} esercizio={esercizio} />
         </TabsContent>
       </Tabs>
 
@@ -277,6 +282,35 @@ export function Rendiconti() {
         }}
       />
     </div>
+  );
+}
+
+/** Dati per la pratica di deposito al RUNTS (art. 48 c. 3 CTS; D.D. Lavoro 249/2026, allegato tecnico § 3). */
+function DepositoRunts({ analisi, esercizio }: { analisi: AnalisiRendiconto; esercizio: Esercizio }) {
+  const totale = analisi.corrente.colonna.totaleEntrateGestione;
+  return (
+    <Card className="mt-4 max-w-3xl">
+      <CardHeader
+        titolo="Deposito al RUNTS"
+        descrizione={`Entro il ${formatData(scadenzaDepositoRunts(esercizio.dataFine))}: 180 giorni dalla chiusura dell'esercizio (art. 48 c. 3 CTS)`}
+      />
+      <dl className="grid gap-x-6 gap-y-2 px-5 pb-3 text-sm sm:grid-cols-[auto_1fr]">
+        <dt className="text-muted-foreground">Campo «Totale ricavi/entrate»</dt>
+        <dd>
+          <span className="tabular font-semibold">{valoreCampoTotaleEntrate(totale)}</span>{' '}
+          <span className="text-muted-foreground">
+            (totale entrate della gestione {formatEuro(totale)}, intero arrotondato all'unità superiore)
+          </span>
+        </dd>
+        <dt className="text-muted-foreground">Anno del bilancio</dt>
+        <dd>{esercizio.dataFine.slice(0, 4)} (anno di chiusura dell'esercizio)</dd>
+      </dl>
+      <p className="px-5 pb-5 text-sm text-muted-foreground">
+        Gli allegati vanno caricati in formato PDF/A: il PDF di Terzo Gestionale è un PDF normale, quindi
+        convertilo in PDF/A (per esempio con LibreOffice o con il programma di firma) e firmalo digitalmente
+        prima del caricamento. Allega anche il verbale di approvazione. Fonte: {FONTI.dd249_2026}.
+      </p>
+    </Card>
   );
 }
 
@@ -556,8 +590,17 @@ function Figurativi({ analisi, esercizio }: { analisi: AnalisiRendiconto; eserci
   );
 }
 
-function NoteInCalce({ esercizio, testi }: { esercizio: Esercizio; testi: Record<string, string> }) {
+function NoteInCalce({
+  esercizio,
+  testi,
+  analisi,
+}: {
+  esercizio: Esercizio;
+  testi: Record<string, string>;
+  analisi: AnalisiRendiconto;
+}) {
   const { db } = useApp();
+  const test = verificaAttivitaDiverse(analisi.corrente.colonna);
   const [t13, setT13] = React.useState(testi[ETICHETTE_E.annotazione13Titolo] ?? '');
   const [t48, setT48] = React.useState(testi[ETICHETTE_E.rendiconto48Titolo] ?? '');
   const salva = (a: string, b: string) =>
@@ -593,13 +636,37 @@ function NoteInCalce({ esercizio, testi }: { esercizio: Esercizio; testi: Record
   return (
     <Card className="max-w-3xl">
       <CardHeader
-        titolo="Sezioni in calce al Modello E"
+        titolo="Sezioni in calce al rendiconto"
         descrizione="Il testo ufficiale viene stampato sempre; qui puoi aggiungere le informazioni del tuo ente."
       />
       <div className="space-y-5 px-5 pb-5">
         <div className="space-y-2">
           <div className="text-sm font-medium">{ETICHETTE_E.annotazione13Titolo}</div>
           <p className="text-sm text-muted-foreground">{ETICHETTE_E.annotazione13Testo}</p>
+          {test && (
+            <div className="flex items-start justify-between gap-3 rounded-lg border p-3 text-sm">
+              <span>
+                Test del DM 107/2021: ricavi delle attività diverse {formatEuro(test.ricavi)} ={' '}
+                {formatQuota(test.quotaEntrate)} delle entrate (limite 30%) e {formatQuota(test.quotaCosti)}{' '}
+                dei costi con i figurativi (limite 66%).{' '}
+                <strong className={test.secondarie ? 'text-entrata' : 'text-uscita'}>
+                  {test.secondarie ? 'Attività secondarie.' : 'Limiti superati.'}
+                </strong>
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={esercizio.stato === 'chiuso'}
+                onClick={() => {
+                  const testo = testoAnnotazioneAttivitaDiverse(test, formatEuro);
+                  setT13(testo);
+                  void salva(testo, t48);
+                }}
+              >
+                <Sparkles /> Proponi
+              </Button>
+            </div>
+          )}
           <Textarea
             value={t13}
             onChange={(e) => setT13(e.target.value)}

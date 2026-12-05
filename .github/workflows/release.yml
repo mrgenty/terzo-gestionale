@@ -189,6 +189,12 @@ jobs:
         run: |
           mkdir -p release
           find dist -type f -exec cp {} release/ \;
+          # GitHub publishes assets with spaces replaced by dots: use the same names, so that
+          # `sha256sum -c SHA256SUMS.txt` works on the downloaded files
+          for f in release/*; do
+            n="$(basename "$f")"
+            [ "$n" = "${n// /.}" ] || mv "$f" "release/${n// /.}"
+          done
           cd release
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt

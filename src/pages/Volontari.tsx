@@ -3,12 +3,14 @@ import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { toast } from 'sonner';
-import { HandHeart, Printer, ShieldAlert, Trash2, UserPlus } from 'lucide-react';
+import { HandHeart, History, Printer, ShieldAlert, ShieldCheck, UserPlus } from 'lucide-react';
 import {
   elencoVolontari,
   salvaVolontario,
-  eliminaVolontario,
+  storicoVolontario,
+  verificaRegistroVolontari,
   type VolontarioEsteso,
+  type VoceStoricoVolontari,
 } from '@/data/repo/registri';
 import { creaPersona, elencoPersone, elencoSoci, PERSONA_VUOTA } from '@/data/repo/soci';
 import { verificaAssicurazioni, volontarioAttivo, ETICHETTE_PROBLEMA } from '@/domain/volontari';
@@ -18,19 +20,27 @@ import { Avviso, Badge, PageHeader, StatoVuoto } from '@/ui/misc';
 import { Campo, DataInput, Input, Textarea } from '@/ui/form';
 import { SheetContent } from '@/ui/overlay';
 import { Tabella, type ColonnaTabella } from '@/ui/tabella';
-import { esegui, notificaConAnnulla, useApp, useDati } from '@/app/stato';
+import { esegui, useApp, useDati } from '@/app/stato';
 import { SceltaPersona } from '@/app/pannelli/SceltaPersona';
 import { salvaPdf } from '@/lib/salva';
 import { pdfRegistroVolontari } from '@/lib/pdf/documenti';
 
+const ETICHETTE_OPERAZIONE: Record<VoceStoricoVolontari['operazione'], string> = {
+  iscrizione: 'Iscrizione',
+  modifica: 'Modifica',
+  cancellazione: 'Cancellazione (fine attività)',
+  riattivazione: 'Riattivazione',
+};
+
 export function Volontari() {
-  const { db, ente } = useApp();
+  const { ente } = useApp();
   const [params] = useSearchParams();
   const oggi = oggiISO();
   const { dati, caricamento } = useDati(async (d) => ({
     volontari: await elencoVolontari(d),
     persone: await elencoPersone(d),
     soci: await elencoSoci(d),
+    verifica: await verificaRegistroVolontari(d),
   }));
   const [aperto, setAperto] = React.useState<VolontarioEsteso | 'nuovo' | null>(null);
   const problemi = new Map(
@@ -43,6 +53,12 @@ export function Volontari() {
   const senza = attivi.filter((v) => problemi.get(v.id) === 'mancante' || problemi.get(v.id) === 'scaduta');
 
   const colonne: ColonnaTabella<VolontarioEsteso>[] = [
+    {
+      id: 'numero',
+      titolo: 'N.',
+      valore: (v) => v.numero,
+      cella: (v) => <span className="tabular text-muted-foreground">{v.numero}</span>,
+    },
     {
       id: 'nome',
       titolo: 'Volontario',
@@ -105,7 +121,7 @@ export function Volontari() {
                 dati &&
                 void salvaPdf(
                   `Registro volontari - ${ente.denominazione}`,
-                  pdfRegistroVolontari(ente, dati.volontari),
+                  pdfRegistroVolontari(ente, dati.volontari, dati.verifica),
                 )
               }
             >
@@ -117,6 +133,19 @@ export function Volontari() {
           </>
         }
       />
+      {dati && !dati.verifica.integro && (
+        <Avviso tono="uscita" icona={ShieldAlert} className="mb-4" titolo="Il registro risulta alterato">
+          Lo storico delle iscrizioni non corrisponde ai dati attuali: il file dell'ente è stato modificato
+          fuori dal programma. Ripristina un backup precedente o conserva questa situazione come prova.{' '}
+          {dati.verifica.problemi.slice(0, 3).join(' ')}
+        </Avviso>
+      )}
+      <Avviso tono="info" icona={ShieldCheck} className="mb-4" titolo="Registro inalterabile">
+        Le iscrizioni hanno un numero progressivo fisso e non si eliminano: per cancellare un volontario
+        indica la data di fine attività. Ogni modifica resta nello storico. Per la data certa (DM 6/10/2021)
+        firma digitalmente con marca temporale il registro stampato, oppure trascrivilo su un registro
+        vidimato.
+      </Avviso>
       {senza.length > 0 && (
         <Avviso
           tono="uscita"
@@ -162,11 +191,6 @@ export function Volontari() {
             persone={dati.persone}
             sociPerPersona={new Map(dati.soci.map((s) => [s.personaId, s.id]))}
             onChiudi={() => setAperto(null)}
-            onElimina={async (v) => {
-              const ist = await esegui(() => eliminaVolontario(db, v.id));
-              if (ist) notificaConAnnulla(db, 'Volontario eliminato dal registro', ist);
-              setAperto(null);
-            }}
           />
         )}
       </DialogPrimitive.Root>
@@ -179,15 +203,17 @@ function SchedaVolontario({
   persone,
   sociPerPersona,
   onChiudi,
-  onElimina,
 }: {
   volontario: VolontarioEsteso | null;
   persone: Awaited<ReturnType<typeof elencoPersone>>;
   sociPerPersona: Map<number, number>;
   onChiudi: () => void;
-  onElimina: (v: VolontarioEsteso) => void;
 }) {
   const { db } = useApp();
+  const [storico, setStorico] = React.useState<VoceStoricoVolontari[]>([]);
+  React.useEffect(() => {
+    if (v) void storicoVolontario(db, v.id).then(setStorico);
+  }, [db, v]);
   const [personaId, setPersonaId] = React.useState<number | null>(v?.personaId ?? null);
   const [nuova, setNuova] = React.useState({ nome: '', cognome: '', codiceFiscale: '' });
   const [modo, setModo] = React.useState<'esistente' | 'nuova'>('esistente');
@@ -233,7 +259,7 @@ function SchedaVolontario({
   };
   return (
     <SheetContent
-      titolo={v ? v.nominativo : 'Nuovo volontario'}
+      titolo={v ? `${v.nominativo} · n. ${v.numero}` : 'Nuovo volontario'}
       descrizione="Registro dei volontari non occasionali"
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => (e.preventDefault(), void salva())}>
@@ -309,13 +335,23 @@ function SchedaVolontario({
           <Campo etichetta="Note">
             <Textarea value={f.note} onChange={set('note')} className="min-h-16" />
           </Campo>
+          {storico.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="flex items-center gap-2 text-sm font-medium">
+                <History className="size-4" /> Storico del registro
+              </h3>
+              <ol className="space-y-1 text-sm text-muted-foreground">
+                {storico.map((s) => (
+                  <li key={s.id} className="flex justify-between gap-3">
+                    <span>{ETICHETTE_OPERAZIONE[s.operazione]}</span>
+                    <span className="tabular">{new Date(s.quando).toLocaleString('it-IT')}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
         <div className="flex items-center gap-2 border-t bg-muted/40 px-6 py-4">
-          {v && (
-            <Button type="button" variant="ghost" className="text-uscita" onClick={() => onElimina(v)}>
-              <Trash2 /> Elimina
-            </Button>
-          )}
           <Button type="button" variant="outline" className="ml-auto" onClick={onChiudi}>
             Annulla
           </Button>

@@ -3,7 +3,8 @@
 Gestionale desktop **gratuito e open source** per gli Enti del Terzo Settore italiani (APS, ODV e altri ETS):
 libro soci, quote, prima nota, rendiconto per cassa **Modello D** e **Modello E**, volontari, donazioni e ricevute,
 verbali, scadenze, privacy e backup. Funziona **offline**, senza account, senza server e senza telemetria: i dati
-restano sul tuo computer.
+restano sul tuo computer. L'unico collegamento a Internet è il controllo degli aggiornamenti (disattivabile), che
+installa le nuove versioni solo dopo aver creato un punto di ripristino verificato di tutti gli enti.
 
 ![Home](docs/screenshot/chiaro/02-home.png)
 

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   Building2,
   CalendarRange,
+  Download,
   ImagePlus,
   Info,
   Landmark,
@@ -45,6 +46,9 @@ import {
 import { formatData } from '@/domain/date';
 import { formatEuro, formatImporto, parseEuro } from '@/domain/money';
 import { piattaforma } from '@/platform';
+import { useSearchParams } from 'react-router-dom';
+import { aggiornamentiDisponibili, versioneInstallata } from '@/app/aggiornamenti';
+import { SchedaAggiornamenti } from './componenti/SchedaAggiornamenti';
 import { Button } from '@/ui/button';
 import {
   Avviso,
@@ -66,10 +70,11 @@ import { MODULI_PREDEFINITI, type ModuliEnte } from '@/data/repo/gestione';
 import { useTema, useZoom, ZOOM_MAX, ZOOM_MIN } from '@/app/preferenze';
 
 export function Impostazioni() {
+  const [parametri] = useSearchParams();
   return (
     <div className="max-w-5xl">
       <PageHeader titolo="Impostazioni" descrizione="Dati dell'ente, conti, esercizi e preferenze" />
-      <Tabs defaultValue="ente">
+      <Tabs defaultValue={parametri.get('scheda') ?? 'ente'}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="ente">
             <Building2 /> Ente
@@ -89,6 +94,11 @@ export function Impostazioni() {
           <TabsTrigger value="normativa">
             <Scale /> Regole normative
           </TabsTrigger>
+          {aggiornamentiDisponibili() && (
+            <TabsTrigger value="aggiornamenti">
+              <Download /> Aggiornamenti
+            </TabsTrigger>
+          )}
           <TabsTrigger value="info">
             <Info /> Informazioni
           </TabsTrigger>
@@ -111,6 +121,11 @@ export function Impostazioni() {
         <TabsContent value="normativa">
           <SchedaNormativa />
         </TabsContent>
+        {aggiornamentiDisponibili() && (
+          <TabsContent value="aggiornamenti">
+            <SchedaAggiornamenti />
+          </TabsContent>
+        )}
         <TabsContent value="info">
           <SchedaInfo />
         </TabsContent>
@@ -824,12 +839,16 @@ function SchedaModuli() {
 
 function SchedaInfo() {
   const [archivio, setArchivio] = React.useState('');
-  React.useEffect(() => void piattaforma.descrizioneArchivio().then(setArchivio), []);
+  const [versione, setVersione] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    void piattaforma.descrizioneArchivio().then(setArchivio);
+    if (aggiornamentiDisponibili()) void versioneInstallata().then(setVersione);
+  }, []);
   return (
     <Card>
       <CardHeader
         titolo="Terzo Gestionale"
-        descrizione="Versione 0.1.0 · Licenza EUPL-1.2 · Software libero e gratuito"
+        descrizione={`${versione ? `Versione ${versione} · ` : ''}Licenza EUPL-1.2 · Software libero e gratuito`}
       />
       <div className="space-y-4 px-5 pb-5 text-[0.9375rem]">
         <Avviso tono="avviso" icona={Info} titolo="Avvertenza">
@@ -853,7 +872,8 @@ function SchedaInfo() {
           <div className="font-medium">Dove sono i dati</div>
           <p className="break-all text-sm text-muted-foreground">{archivio}</p>
           <p className="text-sm text-muted-foreground">
-            Nessun dato viene inviato in rete: niente account, niente telemetria.
+            Nessun dato dell&apos;ente viene inviato in rete: niente account, niente telemetria. L&apos;unico
+            collegamento è il controllo degli aggiornamenti su GitHub, che puoi disattivare.
           </p>
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">

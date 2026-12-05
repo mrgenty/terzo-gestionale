@@ -40,5 +40,11 @@
       "nsis": { "languages": ["Italian"], "displayLanguageSelector": false }
     }
   },
-  "plugins": {}
+  "plugins": {
+    "updater": {
+      "pubkey": "DA_IMPOSTARE: chiave pubblica generata con npx tauri signer generate (vedi docs/AGGIORNAMENTI.md)",
+      "endpoints": ["https://github.com/mrgenty/terzo-gestionale/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
 }

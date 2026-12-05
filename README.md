@@ -26,6 +26,8 @@ installa le nuove versioni solo dopo aver creato un punto di ripristino verifica
    → «Esegui comunque»). L'installatore macOS non è firmato: va aperto con clic destro → «Apri».
 3. Apri **Terzo Gestionale**: scegli «Configura la tua associazione» (4 passi, meno di 3 minuti) oppure «Prova con
    dati di esempio» per fare pratica con l'«Associazione Demo APS».
+4. Dalla versione 0.3.0 il programma si aggiorna da solo (*Impostazioni › Aggiornamenti*): prima di installare una
+   nuova versione crea un punto di ripristino verificato di tutti gli enti.
 
 Il manuale per l'utente è in [docs/MANUALE.md](docs/MANUALE.md).
 

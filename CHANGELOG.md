@@ -3,9 +3,10 @@
 Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
 [versionamento semantico](https://semver.org/lang/it/).
 
-## [Non rilasciato]
+## [0.3.0] – 2026-12-05 (alpha)
 
-Aggiorna lo schema del database alla versione 4: all'apertura viene fatto prima un backup verificato.
+Aggiorna lo schema del database alla versione 4: all'apertura viene fatto prima un backup verificato. È la prima
+versione con gli aggiornamenti integrati: va installata a mano, le successive arriveranno dal programma.
 
 ### Corretto
 

@@ -16,6 +16,16 @@ import { ContestoApp, messaggioErrore, type StatoApp } from './stato';
 import { eseguiBackup, impostazioniBackup } from './backup';
 import { controlloAllAvvio, esitoAggiornamentoPrecedente } from './aggiornamenti';
 import { preferenza } from './preferenze';
+import {
+  allaPerditaPresa,
+  aperturaCloud,
+  cloud,
+  cloudDisponibile,
+  sincronizzazioneAttiva,
+  type InfoInUso,
+  type SceltaInUso,
+} from './cloud';
+import { DialogoInUso } from './componenti/DialogoInUso';
 import { SelezioneEnte, BloccoPassword, Caricamento } from './Avvio';
 import { PrimoAvvio } from './PrimoAvvio';
 import { Layout } from './Layout';
@@ -102,6 +112,34 @@ function Avvio() {
   const [esercizioId, setEsercizioId] = React.useState<number | null>(null);
   const backupFatto = React.useRef(new Set<string>());
   const aggiornamentiControllati = React.useRef(false);
+  const [inUso, setInUso] = React.useState<{ info: InfoInUso; rispondi: (s: SceltaInUso) => void } | null>(
+    null,
+  );
+  const chiediInUso = React.useCallback(
+    (info: InfoInUso) =>
+      new Promise<SceltaInUso>((rispondi) =>
+        setInUso({
+          info,
+          rispondi: (scelta) => {
+            setInUso(null);
+            rispondi(scelta);
+          },
+        }),
+      ),
+    [],
+  );
+
+  React.useEffect(
+    () =>
+      allaPerditaPresa(() =>
+        toast.warning('Un altro dispositivo ha preso in carico l’ente', {
+          description:
+            'Le modifiche fatte qui da ora restano solo su questo PC. Chiudi e riapri l’ente per lavorare sulla versione del cloud.',
+          duration: Infinity,
+        }),
+      ),
+    [],
+  );
 
   const mostraSelezione = React.useCallback(async () => {
     const enti = await piattaforma.elencoEnti();
@@ -110,31 +148,47 @@ function Avvio() {
   }, []);
 
   /** Ultimi passi dell'apertura: backup automatico e caricamento dei dati. */
-  const completa = React.useCallback(async (voce: VoceEnte, db: Db) => {
-    const ente = await leggiEnte(db);
-    if (!ente) {
-      setFase({ tipo: 'primoAvvio', voce, db });
-      return;
-    }
-    const esercizi = await elencoEsercizi(db);
-    await piattaforma.aggiornaVoceEnte(voce.id, {
-      ultimoAccesso: new Date().toISOString(),
-      denominazione: ente.denominazione,
-    });
-    preferenza.scrivi('ultimoEnte', voce.id);
-    setEsercizioId(esercizioPredefinito(voce, esercizi));
-    setFase({ tipo: 'pronto', voce, db, ente, esercizi });
-    if (!aggiornamentiControllati.current) {
-      aggiornamentiControllati.current = true;
-      void notificaAggiornamenti();
-    }
-    if (!backupFatto.current.has(voce.id) && (await impostazioniBackup(db)).automatico) {
-      backupFatto.current.add(voce.id);
-      eseguiBackup(db, voce, ente.denominazione, 'apertura').catch((e) =>
-        toast.warning(`Backup automatico non riuscito: ${messaggioErrore(e)}`, { duration: 10000 }),
-      );
-    }
-  }, []);
+  const completa = React.useCallback(
+    async (voce: VoceEnte, db: Db) => {
+      // cloud: presa in carico e allineamento con l'ultima versione (una volta per apertura)
+      let sincronizzazione = sincronizzazioneAttiva();
+      if (sincronizzazione?.voce.id === voce.id) sincronizzazione.impostaDb(db);
+      else {
+        setFase({ tipo: 'caricamento', messaggio: `Controllo del cloud per ${voce.denominazione}…` });
+        const r = await aperturaCloud(voce, db, chiediInUso);
+        db = r.db;
+        if (r.sostituito) await applicaMigrazioni(db);
+        if (r.avviso) toast.warning(r.avviso, { duration: 15000 });
+        sincronizzazione = r.sincronizzazione;
+      }
+      const ente = await leggiEnte(db);
+      if (!ente) {
+        await sincronizzazione?.chiudi();
+        setFase({ tipo: 'primoAvvio', voce, db });
+        return;
+      }
+      const esercizi = await elencoEsercizi(db);
+      await piattaforma.aggiornaVoceEnte(voce.id, {
+        ultimoAccesso: new Date().toISOString(),
+        denominazione: ente.denominazione,
+      });
+      preferenza.scrivi('ultimoEnte', voce.id);
+      setEsercizioId(esercizioPredefinito(voce, esercizi));
+      setFase({ tipo: 'pronto', voce, db, ente, esercizi });
+      if (sincronizzazione && sincronizzazioneAttiva() !== sincronizzazione) sincronizzazione.avvia();
+      if (!aggiornamentiControllati.current) {
+        aggiornamentiControllati.current = true;
+        void notificaAggiornamenti();
+      }
+      if (!backupFatto.current.has(voce.id) && (await impostazioniBackup(db)).automatico) {
+        backupFatto.current.add(voce.id);
+        eseguiBackup(db, voce, ente.denominazione, 'apertura').catch((e) =>
+          toast.warning(`Backup automatico non riuscito: ${messaggioErrore(e)}`, { duration: 10000 }),
+        );
+      }
+    },
+    [chiediInUso],
+  );
 
   const apri = React.useCallback(
     async (voce: VoceEnte) => {
@@ -194,11 +248,19 @@ function Avvio() {
       const f = faseRef.current;
       if (f.tipo !== 'pronto') return;
       if ((await impostazioniBackup(f.db)).automatico)
-        await eseguiBackup(f.db, f.voce, f.ente.denominazione, 'chiusura');
+        await eseguiBackup(f.db, f.voce, f.ente.denominazione, 'chiusura').catch(() => undefined);
+      await sincronizzazioneAttiva()?.chiudi();
     });
   }, []);
 
-  if (fase.tipo === 'caricamento') return <Caricamento messaggio={fase.messaggio} />;
+  const dialogoInUso = inUso && <DialogoInUso info={inUso.info} onScelta={inUso.rispondi} />;
+  if (fase.tipo === 'caricamento')
+    return (
+      <>
+        <Caricamento messaggio={fase.messaggio} />
+        {dialogoInUso}
+      </>
+    );
   if (fase.tipo === 'selezione')
     return (
       <SelezioneEnte
@@ -207,6 +269,7 @@ function Avvio() {
         onNuovo={nuovoEnte}
         onDemo={nuovoDemo}
         onRimuovi={async (v) => {
+          if (cloudDisponibile()) await cloud.scollega(v.id).catch(() => undefined);
           await piattaforma.rimuoviEnte(v.id);
           await mostraSelezione();
         }}
@@ -255,6 +318,7 @@ function Avvio() {
           await eseguiBackup(fase.db, fase.voce, fase.ente.denominazione, 'chiusura').catch(() => undefined);
         }
         backupFatto.current.delete(fase.voce.id);
+        await sincronizzazioneAttiva()?.chiudi();
         await fase.db.close();
         preferenza.scrivi('ultimoEnte', '');
         await mostraSelezione();

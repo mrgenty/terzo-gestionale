@@ -11,6 +11,9 @@ export function iscriviModifiche(fn: Ascoltatore): () => void {
   return () => ascoltatori.delete(fn);
 }
 
+/** Modifica che riguarda solo questo PC (per esempio il registro dell'ultimo backup). */
+export const MODIFICA_SOLO_LOCALE = 'solo-locale';
+
 export function notificaModifica(...tabelle: string[]) {
   for (const a of ascoltatori) a(tabelle);
 }

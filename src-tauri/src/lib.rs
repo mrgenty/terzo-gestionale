@@ -10,11 +10,15 @@
 //! Aggiornamenti (solo desktop): tauri-plugin-updater scarica il nuovo installatore e ne verifica
 //! la firma con la chiave pubblica di tauri.conf.json; il frontend crea prima un punto di
 //! ripristino verificato di tutti gli enti (src/app/aggiornamenti.ts).
+//!
+//! Cloud facoltativo (src/cloud): rete e crittografia end-to-end dei pacchetti, comandi `cloud_*`.
+
+mod cloud;
 
 use serde::Deserialize;
 use serde_json::Value as JsonValue;
 use sqlx::{Executor, Sqlite};
-use tauri::State;
+use tauri::{Manager, State};
 use tauri_plugin_sql::{DbInstances, DbPool};
 
 #[derive(Deserialize)]
@@ -93,7 +97,41 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init());
     builder
-        .invoke_handler(tauri::generate_handler![esegui_transazione, aggiornamenti_configurati])
+        .setup(|app| {
+            let config = app.path().app_config_dir()?;
+            let temporanei = app.path().app_cache_dir()?.join("cloud");
+            // file temporanei di sessioni precedenti (copie in chiaro, pacchetti): si eliminano
+            let _ = std::fs::remove_dir_all(&temporanei);
+            app.manage(cloud::Servizio::nuovo(
+                &config,
+                &temporanei,
+                cloud::cripto::PARAMETRI_PASSWORD,
+            ));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            esegui_transazione,
+            aggiornamenti_configurati,
+            cloud::comandi::cloud_stato,
+            cloud::comandi::cloud_registra,
+            cloud::comandi::cloud_accedi,
+            cloud::comandi::cloud_esci,
+            cloud::comandi::cloud_verifica_password,
+            cloud::comandi::cloud_richiesta,
+            cloud::comandi::cloud_etichetta,
+            cloud::comandi::cloud_attiva_ente,
+            cloud::comandi::cloud_enti_remoti,
+            cloud::comandi::cloud_collega_ente,
+            cloud::comandi::cloud_scollega,
+            cloud::comandi::cloud_elimina_ente,
+            cloud::comandi::cloud_segna,
+            cloud::comandi::cloud_percorso_copia,
+            cloud::comandi::cloud_carica,
+            cloud::comandi::cloud_scarica,
+            cloud::comandi::cloud_leggi_scaricato,
+            cloud::comandi::cloud_cambia_password,
+            cloud::comandi::cloud_reimposta,
+        ])
         .run(tauri::generate_context!())
         .expect("errore durante l'avvio di Terzo Gestionale");
 }

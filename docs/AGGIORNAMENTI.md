@@ -17,6 +17,9 @@ verificato** di tutti gli enti del computer.
 
 ## Configurazione (una volta sola)
 
+Chiave in uso dal 5 dicembre 2026: minisign `87DE3957146C5A70` (già inserita in `tauri.conf.json`; restano da
+impostare i secret del punto 3).
+
 1. Genera la coppia di chiavi sul tuo computer (ti chiede una password: sceglila tu):
 
    ```powershell

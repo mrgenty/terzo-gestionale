@@ -39,6 +39,25 @@ fn percorsi_consentiti() {
 }
 
 #[test]
+fn identificativi_e_file_temporanei() {
+    assert!(id_valido("ente_pMVYjSzWgok8K77BIv-X2Q"));
+    for cattivo in ["", "../x", "a/b", "a\\b", "..", "ente.x", "é"] {
+        assert!(!id_valido(cattivo), "{cattivo}");
+    }
+    let d = tempfile::tempdir().unwrap();
+    let s = servizio(&d, "pc");
+    assert!(s.percorso_temporaneo("ente_a-3.sqlite").is_ok());
+    for cattivo in [
+        "../ente-1.sqlite",
+        "..\\ente-1.sqlite",
+        "a/b-1.sqlite",
+        ".nascosto",
+    ] {
+        assert!(s.percorso_temporaneo(cattivo).is_err(), "{cattivo}");
+    }
+}
+
+#[test]
 fn indirizzo_del_server() {
     assert_eq!(
         api::controlla_server(" https://api.example.org/ ").unwrap(),

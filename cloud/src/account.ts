@@ -137,14 +137,20 @@ export async function registrazione(req: Request, env: Env): Promise<Response> {
       ).bind(dispositivo, account, etichetta, adesso, adesso, account),
     ]);
   } catch (e) {
-    if (String(e).includes('UNIQUE'))
-      throw new ErroreApi(409, 'email_registrata', 'Indirizzo email già registrato.');
+    // stessa risposta dell'invito non valido: la registrazione non rivela quali email hanno un account
+    if (String(e).includes('UNIQUE')) throw registrazioneNegata();
     throw e;
   }
-  if (!risultati[0].meta.changes)
-    throw new ErroreApi(403, 'invito_non_valido', 'Codice di invito non valido, già usato o scaduto.');
+  if (!risultati[0].meta.changes) throw registrazioneNegata();
   return json(await nuovaSessione(env, account, dispositivo, { generazione: 0, impronta: impAccesso }), 201);
 }
+
+const registrazioneNegata = () =>
+  new ErroreApi(
+    403,
+    'invito_non_valido',
+    'Codice di invito non valido, già usato o scaduto, oppure indirizzo email non utilizzabile.',
+  );
 
 /** Sale dell'account; per gli indirizzi sconosciuti un sale stabile ma finto (niente enumerazione). */
 export async function sale(req: Request, env: Env): Promise<Response> {
@@ -233,22 +239,38 @@ export async function eliminaAccount(req: Request, env: Env, s: Sessione): Promi
  * Nuove chiavi per tutti gli enti dell'account: la chiave principale cambia, quindi ogni chiave
  * dell'ente protetta con quella vecchia va sostituita. Si accetta solo l'elenco completo.
  */
-function chiaviPerEnte(d: Record<string, unknown>, campo: string, enti: string[], conProva: boolean) {
+/** Tetto all'elenco, indipendente dall'account (il limite reale di enti è più basso). */
+const MAX_ENTI_ELENCO = 100;
+
+type ChiaviEnti = Map<string, { chiavePrincipale: string; prova?: string }>;
+
+/** Solo il formato: non dipende dall'account, quindi non rivela nulla su di esso. */
+function leggiChiaviEnti(d: Record<string, unknown>, campo: string, conProva: boolean): ChiaviEnti {
   const v = d[campo];
-  if (!Array.isArray(v) || v.length !== enti.length)
-    throw nonValida(`Il campo ${campo} deve elencare tutti gli enti dell’account.`);
-  const visti = new Map<string, { chiavePrincipale: string; prova?: string }>();
+  if (!Array.isArray(v) || v.length > MAX_ENTI_ELENCO)
+    throw nonValida(`Il campo ${campo} deve essere un elenco di enti.`);
+  const visti: ChiaviEnti = new Map();
   for (const x of v) {
     if (!x || typeof x !== 'object') throw nonValida(`Elemento di ${campo} non valido.`);
     const o = x as Record<string, unknown>;
     const ente = testo(o, 'ente', RE_ID);
-    if (!enti.includes(ente) || visti.has(ente))
-      throw nonValida(`Il campo ${campo} deve elencare tutti gli enti dell’account.`);
+    if (visti.has(ente)) throw nonValida(`Il campo ${campo} elenca due volte lo stesso ente.`);
     visti.set(ente, {
       chiavePrincipale: base64(o, 'chiavePrincipale', ...CHIAVE_PROTETTA),
       prova: conProva ? base64(o, 'prova', 32, 32) : undefined,
     });
   }
+  return visti;
+}
+
+function controllaCompleto(visti: ChiaviEnti, enti: string[], campo: string) {
+  if (visti.size !== enti.length || enti.some((e) => !visti.has(e)))
+    throw nonValida(`Il campo ${campo} deve elencare tutti gli enti dell’account.`);
+}
+
+function chiaviPerEnte(d: Record<string, unknown>, campo: string, enti: string[], conProva: boolean) {
+  const visti = leggiChiaviEnti(d, campo, conProva);
+  controllaCompleto(visti, enti, campo);
   return visti;
 }
 
@@ -303,12 +325,15 @@ export async function reimposta(req: Request, env: Env): Promise<Response> {
   const mail = leggiEmail(d);
   const nuovaSale = base64(d, 'nuovaSale', 16, 64);
   const nuovaChiave = base64(d, 'nuovaChiaveAccesso', 32, 32);
+  // prima le prove, poi il confronto con gli enti dell'account: finché non è verificata almeno una
+  // prova la risposta è sempre la stessa, così il recupero non rivela chi ha un account né quanti enti
+  const chiavi = leggiChiaviEnti(d, 'enti', true);
+  if (!chiavi.size) throw negatoRecupero();
   const a = await env.DB.prepare('SELECT id FROM account WHERE email = ?').bind(mail).first<{ id: string }>();
   if (!a) throw negatoRecupero();
-  const attesa = await statoChiavi(env, a.id);
-  if (!attesa.enti.length) throw negatoRecupero();
-  const chiavi = chiaviPerEnte(d, 'enti', attesa.enti, true);
   for (const [ente, c] of chiavi) await enteConProva(env, mail, ente, c.prova!);
+  const attesa = await statoChiavi(env, a.id);
+  controllaCompleto(chiavi, attesa.enti, 'enti');
   const ok = await ruotaChiavi(env, {
     account: a.id,
     attesa,

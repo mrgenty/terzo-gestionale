@@ -59,7 +59,8 @@ describe('registrazione con invito', () => {
     await registra('doppio@example.org');
     const codice = await invito();
     const r = await api('POST', '/v1/registrazione', await corpo(codice, 'doppio@example.org'));
-    expect(r).toMatchObject({ stato: 409, dati: { errore: 'email_registrata' } });
+    // stessa risposta di un invito non valido: non si scopre chi è registrato
+    expect(r).toMatchObject({ stato: 403, dati: { errore: 'invito_non_valido' } });
     expect((await api('POST', '/v1/registrazione', await corpo(codice, 'terzo@example.org'))).stato).toBe(
       201,
     );

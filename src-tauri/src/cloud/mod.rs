@@ -63,6 +63,31 @@ fn testo<'a>(v: &'a Value, campo: &str) -> Esito<&'a str> {
         .ok_or_else(|| Errore::locale("risposta", format!("risposta del server senza «{campo}»")))
 }
 
+/// Gli identificativi arrivano dal server e finiscono in percorsi di file e indirizzi: si accettano
+/// solo lettere, cifre, `_` e `-`, così un server malevolo non può uscire dalla cartella temporanea.
+fn id_valido(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn controlla_id(id: &str) -> Esito<&str> {
+    if id_valido(id) {
+        Ok(id)
+    } else {
+        Err(Errore::locale(
+            "risposta",
+            "identificativo dell'ente non valido",
+        ))
+    }
+}
+
+fn id_ente<'a>(v: &'a Value, campo: &str) -> Esito<&'a str> {
+    controlla_id(testo(v, campo)?)
+}
+
 fn numero(v: &Value, campo: &str) -> Esito<u64> {
     v.get(campo)
         .and_then(Value::as_u64)
@@ -247,6 +272,18 @@ impl Servizio {
     }
 
     fn percorso_temporaneo(&self, nome: &str) -> Esito<PathBuf> {
+        // solo un nome di file semplice, sempre dentro la cartella temporanea
+        let semplice = !nome.starts_with('.')
+            && !nome.contains("..")
+            && nome
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
+        if !semplice {
+            return Err(Errore::locale(
+                "percorso",
+                "nome di file temporaneo non valido",
+            ));
+        }
         std::fs::create_dir_all(&self.temporanei).map_err(|e| Errore::from(e.to_string()))?;
         Ok(self.temporanei.join(nome))
     }
@@ -507,7 +544,7 @@ impl Servizio {
             "provaRecupero": b64(&*r.prova),
         });
         let risposta = self.con_sessione("POST", "/v1/enti", Some(&corpo)).await?;
-        let ente = testo(&risposta, "id")?.to_string();
+        let ente = id_ente(&risposta, "id")?.to_string();
         let mut a = self.archivio.lock().await;
         a.enti.insert(
             id_locale.into(),
@@ -545,7 +582,7 @@ impl Servizio {
             .cloned()
             .unwrap_or_default()
         {
-            let id = testo(&e, "id")?.to_string();
+            let id = id_ente(&e, "id")?.to_string();
             let locale = collegati.iter().find(|(_, c)| c.ente == id);
             let chiave = match (locale, &principale) {
                 (Some((_, c)), _) => chiave_da_b64(&c.chiave).ok(),
@@ -571,6 +608,7 @@ impl Servizio {
 
     /// Collega un ente del cloud a un archivio locale (nuovo, che verrà riempito scaricando).
     pub async fn collega_ente(&self, id_locale: &str, ente: &str) -> Esito<()> {
+        let ente = controlla_id(ente)?;
         let p = self.principale()?;
         let r = self
             .con_sessione("GET", &format!("/v1/enti/{ente}"), None)
@@ -774,7 +812,7 @@ impl Servizio {
                 &da_b64(testo(&e, "chiavePrincipale")?)?,
                 cripto::CONTESTO_CHIAVE_PRINCIPALE,
             )?;
-            enti.push((testo(&e, "id")?.to_string(), k));
+            enti.push((id_ente(&e, "id")?.to_string(), k));
         }
         let sale = cripto::casuale::<16>().to_vec();
         let k = self.deriva(nuova, sale.clone()).await?;

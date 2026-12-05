@@ -13,7 +13,7 @@
     <link rel="canonical" href="https://terzogestionale.app/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/assets/stile.css" />
+    <link rel="stylesheet" href="/assets/stile.css?v=2" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="it_IT" />
     <meta property="og:title" content="Terzo Gestionale" />
@@ -384,87 +384,102 @@
               <p>«Scarica dal cloud» direttamente dalla schermata di avvio del programma.</p>
             </li>
           </ul>
-          <div id="accesso-anticipato" class="richiesta rivela">
-            <h3>Richiedi l'accesso anticipato</h3>
-            <p>
-              Raccontaci qualcosa della tua associazione: ti scriviamo quando c'è posto nella beta. I campi segnati
-              con * sono obbligatori.
-            </p>
+          <div id="accesso-anticipato" class="beta rivela">
+            <div class="beta-invito">
+              <p class="beta-etichetta">Accesso anticipato</p>
+              <h3>Entra nella beta del cloud</h3>
+              <p>
+                Stiamo aprendo il cloud alle associazioni un po' alla volta. Raccontaci chi siete: ti scriviamo noi,
+                di persona, quando c'è posto.
+              </p>
+              <ul class="beta-vantaggi">
+                <li>Gratuito per tutta la beta</li>
+                <li>Cifrato end-to-end sul tuo PC</li>
+                <li>Torni offline quando vuoi, senza perdere nulla</li>
+                <li>Niente newsletter, niente pubblicità</li>
+              </ul>
+            </div>
+
             <form class="modulo" method="post" action="/accesso-anticipato">
               <fieldset>
-                <legend>L'associazione</legend>
-                <div class="campo largo">
-                  <label for="associazione">Nome dell'associazione *</label>
+                <legend><span>1</span> L'associazione</legend>
+                <div class="campo">
+                  <label for="associazione">Nome</label>
                   <input id="associazione" name="associazione" type="text" required minlength="2" maxlength="120"
-                    autocomplete="organization" />
+                    autocomplete="organization" placeholder="APS Il Girasole" />
                 </div>
                 <div class="campo">
-                  <label for="tipo">Tipo di ente *</label>
-                  <select id="tipo" name="tipo" required>
-                    <option value="">Scegli…</option>
-                    <option value="aps">APS – promozione sociale</option>
-                    <option value="odv">ODV – volontariato</option>
-                    <option value="ets">Altro ente del Terzo settore</option>
-                    <option value="altro">Altro</option>
-                  </select>
-                </div>
-                <div class="campo">
-                  <label for="comune">Comune e provincia *</label>
+                  <label for="comune">Comune e provincia</label>
                   <input id="comune" name="comune" type="text" required minlength="2" maxlength="80"
-                    placeholder="es. Modena (MO)" />
+                    placeholder="Modena (MO)" />
                 </div>
-                <div class="campo">
-                  <label for="soci">Numero di soci *</label>
-                  <select id="soci" name="soci" required>
-                    <option value="">Scegli…</option>
-                    <option value="fino-50">Fino a 50</option>
-                    <option value="51-200">Da 51 a 200</option>
-                    <option value="201-1000">Da 201 a 1.000</option>
-                    <option value="oltre-1000">Oltre 1.000</option>
-                  </select>
+                <div class="gruppo" role="radiogroup" aria-labelledby="etichetta-tipo">
+                  <p id="etichetta-tipo" class="gruppo-titolo">Tipo di ente</p>
+                  <div class="chips">
+                    <label class="chip"><input type="radio" name="tipo" value="aps" required /><span>APS</span></label>
+                    <label class="chip"><input type="radio" name="tipo" value="odv" /><span>ODV</span></label>
+                    <label class="chip"><input type="radio" name="tipo" value="ets" /><span>Altro ETS</span></label>
+                    <label class="chip"><input type="radio" name="tipo" value="altro" /><span>Altro</span></label>
+                  </div>
                 </div>
-                <div class="campo">
-                  <label for="computer">Su quanti computer lo usereste</label>
-                  <select id="computer" name="computer">
-                    <option value="">Non so</option>
-                    <option value="1">1</option>
-                    <option value="2-3">2 o 3</option>
-                    <option value="oltre-3">Più di 3</option>
-                  </select>
+                <div class="gruppo" role="radiogroup" aria-labelledby="etichetta-soci">
+                  <p id="etichetta-soci" class="gruppo-titolo">Soci</p>
+                  <div class="chips">
+                    <label class="chip"><input type="radio" name="soci" value="fino-50" required /><span>fino a 50</span></label>
+                    <label class="chip"><input type="radio" name="soci" value="51-200" /><span>51–200</span></label>
+                    <label class="chip"><input type="radio" name="soci" value="201-1000" /><span>201–1.000</span></label>
+                    <label class="chip"><input type="radio" name="soci" value="oltre-1000" /><span>oltre 1.000</span></label>
+                  </div>
+                </div>
+                <div class="gruppo" role="radiogroup" aria-labelledby="etichetta-computer">
+                  <p id="etichetta-computer" class="gruppo-titolo">
+                    Su quanti computer <span class="facoltativo">facoltativo</span>
+                  </p>
+                  <div class="chips">
+                    <label class="chip"><input type="radio" name="computer" value="1" /><span>1</span></label>
+                    <label class="chip"><input type="radio" name="computer" value="2-3" /><span>2 o 3</span></label>
+                    <label class="chip"><input type="radio" name="computer" value="oltre-3" /><span>più di 3</span></label>
+                  </div>
                 </div>
               </fieldset>
+
               <fieldset>
-                <legend>Chi scrive</legend>
+                <legend><span>2</span> Chi scrive</legend>
                 <div class="campo">
-                  <label for="nome">Nome e cognome *</label>
-                  <input id="nome" name="nome" type="text" required minlength="2" maxlength="80" autocomplete="name" />
+                  <label for="nome">Nome e cognome</label>
+                  <input id="nome" name="nome" type="text" required minlength="2" maxlength="80" autocomplete="name"
+                    placeholder="Anna Bianchi" />
                 </div>
                 <div class="campo">
-                  <label for="ruolo">Ruolo nell'associazione</label>
-                  <input id="ruolo" name="ruolo" type="text" maxlength="80" placeholder="es. tesoriere" />
+                  <label for="ruolo">Ruolo <span class="facoltativo">facoltativo</span></label>
+                  <input id="ruolo" name="ruolo" type="text" maxlength="80" placeholder="Tesoriera" />
                 </div>
                 <div class="campo largo">
-                  <label for="email">Email *</label>
-                  <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" />
+                  <label for="email">Email</label>
+                  <input id="email" name="email" type="email" required maxlength="254" autocomplete="email"
+                    placeholder="anna@associazione.it" />
                 </div>
                 <div class="campo largo">
-                  <label for="note">Come gestite oggi soci e contabilità?</label>
-                  <textarea id="note" name="note" rows="4" maxlength="1500"
-                    placeholder="es. fogli di calcolo, un altro programma, quaderno… e cosa vi aspettate dal cloud"></textarea>
+                  <label for="note">Come gestite oggi soci e conti? <span class="facoltativo">facoltativo</span></label>
+                  <textarea id="note" name="note" rows="3" maxlength="1500"
+                    placeholder="Fogli di calcolo, un altro programma, il quaderno… e cosa vi aspettate dal cloud"></textarea>
                 </div>
               </fieldset>
+
               <div class="trappola" aria-hidden="true">
                 <label for="sito">Lascia vuoto questo campo</label>
                 <input id="sito" name="sito" type="text" tabindex="-1" autocomplete="off" />
               </div>
-              <div class="consenso">
-                <input id="consenso" name="consenso" type="checkbox" value="si" required />
-                <label for="consenso">
-                  Ho letto la <a href="/privacy#modulo">privacy del sito</a> e acconsento all'uso di questi dati per
-                  essere ricontattato sulla beta del cloud. *
-                </label>
-              </div>
-              <button class="bottone" type="submit">Invia la richiesta</button>
+
+              <label class="consenso">
+                <input name="consenso" type="checkbox" value="si" required />
+                <span>
+                  Ho letto la <a href="/privacy#modulo">privacy del sito</a> e acconsento a essere ricontattato sulla
+                  beta del cloud.
+                </span>
+              </label>
+
+              <button class="invia" type="submit">Richiedi l'accesso <span aria-hidden="true">→</span></button>
             </form>
           </div>
         </div>

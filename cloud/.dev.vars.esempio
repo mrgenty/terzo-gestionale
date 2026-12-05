@@ -1,0 +1,3 @@
+# Valori per `wrangler dev`: copia in .dev.vars (escluso da git) e cambia il segreto.
+SEGRETO_SERVER=solo-per-sviluppo-locale-cambiami-con-32-caratteri-o-piu
+ORIGINE_PUBBLICA=http://localhost:8787

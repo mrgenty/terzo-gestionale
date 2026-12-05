@@ -16,3 +16,6 @@ https://:subdomain.workers.dev/*
 
 https://:version.:subdomain.workers.dev/*
   X-Robots-Tag: noindex
+
+https://mta-sts.terzogestionale.app/*
+  X-Robots-Tag: noindex

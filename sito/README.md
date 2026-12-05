@@ -63,9 +63,3 @@ JavaScript, o con l'impostazione di sistema «riduci movimento», la pagina è c
   cambiano, aggiorna anche `public/index.html`.
 - Le schermate sono convertite da `docs/screenshot/{chiaro,scuro}/` (02-home, 05-rendiconti, 12-volontari,
   18-backup) in WebP, larghezza originale, qualità 80.
-
-## Statistiche
-
-Oggi il sito non usa cookie né strumenti di statistica. Se si attiva Cloudflare Web Analytics (non usa cookie),
-prima va aggiornata `public/privacy.html` e va permesso lo script nella CSP di `public/_headers`
-(`script-src` e `connect-src`).

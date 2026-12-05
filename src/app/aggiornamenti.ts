@@ -207,32 +207,60 @@ export async function creaPuntoRipristino(
 }
 
 /**
- * Ripristina gli enti di un punto. Prima verifica tutte le copie e crea un punto di ripristino
- * dello stato attuale; poi chiude l'ente aperto e sostituisce i file. Chi chiama decide se
- * riaprire l'ente (stessa versione) o chiudere il programma (ritorno alla versione precedente).
+ * Ripristina gli enti di un punto. Prima verifica tutte le copie, le legge in memoria e crea un
+ * punto di ripristino dello stato attuale; poi chiude l'ente aperto e sostituisce i file.
+ *
+ * Se una sostituzione fallisce, gli enti già sostituiti tornano allo stato precedente (dal punto
+ * di sicurezza appena creato), l'ente aperto viene riaperto con `riapri` e l'errore dice
+ * esattamente cosa è successo. In caso di successo chi chiama decide se riaprire l'ente (stessa
+ * versione) o chiudere il programma (ritorno alla versione precedente).
  */
 export async function ripristinaPunto(
   punto: PuntoRipristino,
   aperto: EnteAperto | null,
+  riapri: () => Promise<void>,
 ): Promise<{ ripristinati: string[]; mancanti: string[] }> {
   if (!punto.manifesto) throw new Error('Il punto di ripristino è incompleto.');
   const verifica = await verificaPunto(punto);
   if (!verifica.valido) throw new Error(`Il punto di ripristino non è integro: ${verifica.errori.join(' ')}`);
   const registro = new Map((await piattaforma.elencoEnti()).map((v) => [v.id, v]));
-  await creaPuntoRipristino(aperto, 'prima-ripristino', null, [punto.nome]);
-  if (aperto) await aperto.db.close();
-  const ripristinati: string[] = [];
+  // tutto ciò che può fallire nella lettura avviene prima di toccare gli archivi
+  const daSostituire: { voce: VoceEnte; bytes: Uint8Array }[] = [];
   const mancanti: string[] = [];
   for (const c of punto.manifesto.enti) {
     const voce = registro.get(c.id);
-    if (!voce) {
-      mancanti.push(c.denominazione);
-      continue;
-    }
-    await piattaforma.sostituisciDb(voce, await readFile(await join(punto.cartella, c.file)));
-    ripristinati.push(c.denominazione);
+    if (voce) daSostituire.push({ voce, bytes: await readFile(await join(punto.cartella, c.file)) });
+    else mancanti.push(c.denominazione);
   }
-  return { ripristinati, mancanti };
+  const { punto: sicurezza } = await creaPuntoRipristino(aperto, 'prima-ripristino', null, [punto.nome]);
+
+  if (aperto) await aperto.db.close();
+  const sostituiti: VoceEnte[] = [];
+  try {
+    for (const { voce, bytes } of daSostituire) {
+      await piattaforma.sostituisciDb(voce, bytes);
+      sostituiti.push(voce);
+    }
+  } catch (e) {
+    const motivo = (e as Error)?.message ?? String(e);
+    const nonAnnullati: string[] = [];
+    for (const voce of sostituiti) {
+      const copia = sicurezza.manifesto.enti.find((c) => c.id === voce.id);
+      try {
+        if (!copia) throw new Error('copia di sicurezza assente');
+        await piattaforma.sostituisciDb(voce, await readFile(await join(sicurezza.cartella, copia.file)));
+      } catch {
+        nonAnnullati.push(voce.denominazione);
+      }
+    }
+    if (aperto) await riapri().catch(() => undefined);
+    throw new Error(
+      nonAnnullati.length
+        ? `Ripristino interrotto (${motivo}). Questi enti sono rimasti allo stato del punto: ${nonAnnullati.join(', ')}. Lo stato precedente è nel punto di ripristino «Prima di un ripristino» appena creato.`
+        : `Ripristino annullato (${motivo}): nessun ente è stato modificato.`,
+    );
+  }
+  return { ripristinati: sostituiti.map((v) => v.denominazione), mancanti };
 }
 
 // ---------- controllo e installazione

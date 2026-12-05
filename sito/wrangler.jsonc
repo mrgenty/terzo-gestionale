@@ -1,0 +1,15 @@
+// Sito pubblico di Terzo Gestionale: un Worker con soli file statici (static assets), senza codice.
+// Il nome è un segnaposto: cambialo prima del primo deploy se preferisci un altro nome.
+{
+  "name": "terzo-gestionale-sito",
+  "compatibility_date": "2026-12-01",
+  // Dominio personalizzato: togli il commento solo quando vuoi collegare il dominio
+  // (al deploy Cloudflare crea il record DNS di terzogestionale.app).
+  // "routes": [{ "pattern": "terzogestionale.app", "custom_domain": true }],
+  "assets": {
+    "directory": "./public",
+    // /privacy serve privacy.html; gli indirizzi inesistenti mostrano 404.html con stato 404.
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

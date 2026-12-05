@@ -1,6 +1,6 @@
 # Contribuire a Terzo Gestionale
 
-Grazie per l'interesse! Il progetto è giovane (versione alpha): ogni segnalazione è utile.
+Grazie per l'interesse! Il progetto è giovane (versione beta): ogni segnalazione è utile.
 
 ## Segnalare un problema
 

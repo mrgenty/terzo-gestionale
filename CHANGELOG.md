@@ -3,7 +3,9 @@
 Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
 [versionamento semantico](https://semver.org/lang/it/).
 
-## [Non rilasciato]
+## [0.4.0] – 2026-12-05 (beta)
+
+Prima versione beta. Non cambia lo schema del database.
 
 ### Aggiunto
 
@@ -19,6 +21,11 @@ Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le 
     ente separato.
   - «Scarica dal cloud» dalla schermata di avvio, elenco dei dispositivi, cambio password, recupero con i codici.
   - Protocollo e server: cloud/README.md.
+
+### Modificato
+
+- Il backup automatico ha fino a un minuto alla chiusura della finestra (prima 8 secondi), così c'è tempo anche
+  per l'ultimo caricamento nel cloud.
 
 ## [0.3.0] – 2026-12-05 (alpha)
 

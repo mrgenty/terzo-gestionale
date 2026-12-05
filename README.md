@@ -8,8 +8,7 @@ installa le nuove versioni solo dopo aver creato un punto di ripristino verifica
 
 ![Home](docs/screenshot/chiaro/02-home.png)
 
-> **Versione alpha.** Questa è la prima versione pubblica: è usabile, ma può contenere errori e cambiare anche
-> in modo importante. Fai backup frequenti e segnala i problemi nelle
+> **Versione beta.** Il programma è usabile, ma può ancora contenere errori e cambiare in alcuni punti. Fai backup frequenti e segnala i problemi nelle
 > [issue](https://github.com/mrgenty/terzo-gestionale/issues).
 >
 > **Avvertenza.** Il software non sostituisce la consulenza di un professionista. Verifica sempre rendiconti e

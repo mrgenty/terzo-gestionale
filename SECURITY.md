@@ -5,7 +5,7 @@ sicurezza sono prese sul serio.
 
 ## Versioni supportate
 
-Durante la fase alpha viene corretta solo l'ultima versione pubblicata.
+Durante la fase beta viene corretta solo l'ultima versione pubblicata.
 
 ## Segnalare una vulnerabilità
 

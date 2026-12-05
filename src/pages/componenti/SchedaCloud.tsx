@@ -219,7 +219,12 @@ function EnteCorrente({ stato, ricarica }: { stato: StatoCloud; ricarica: () => 
             <dd className="truncate font-mono text-xs">{collegato.ente}</dd>
           </div>
         </dl>
-        <Versioni ente={collegato.ente} aggiornamento={sinc?.versione ?? collegato.versione} />
+        <Versioni
+          ente={collegato.ente}
+          aggiornamento={sinc?.versione ?? collegato.versione}
+          // senza presa una riapertura potrebbe riportare la versione del cloud sopra quella ripristinata
+          ripristinabile={!!sinc && fase !== 'persa'}
+        />
         <div className="flex flex-wrap gap-2 border-t pt-4">
           <Button variant="outline" size="sm" onClick={() => setScollega(true)}>
             <Unlink /> Scollega da questo PC
@@ -259,7 +264,15 @@ function EnteCorrente({ stato, ricarica }: { stato: StatoCloud; ricarica: () => 
   );
 }
 
-function Versioni({ ente, aggiornamento }: { ente: string; aggiornamento: number }) {
+function Versioni({
+  ente,
+  aggiornamento,
+  ripristinabile,
+}: {
+  ente: string;
+  aggiornamento: number;
+  ripristinabile: boolean;
+}) {
   const { voce, db, ente: datiEnte, riapri } = useApp();
   const [versioni, setVersioni] = React.useState<InfoVersione[] | null>(null);
   const [corrente, setCorrente] = React.useState(0);
@@ -299,7 +312,17 @@ function Versioni({ ente, aggiornamento }: { ente: string; aggiornamento: number
             {v.versione === corrente ? (
               <Badge>Attuale</Badge>
             ) : (
-              <Button size="sm" variant="ghost" onClick={() => setDaRipristinare(v)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!ripristinabile}
+                title={
+                  ripristinabile
+                    ? undefined
+                    : 'Per ripristinare, l’ente deve essere preso in carico da questo PC'
+                }
+                onClick={() => setDaRipristinare(v)}
+              >
                 <RotateCcw /> Ripristina
               </Button>
             )}
@@ -314,6 +337,10 @@ function Versioni({ ente, aggiornamento }: { ente: string; aggiornamento: number
         testoConferma="Ripristina"
         onConferma={async () => {
           try {
+            if (sincronizzazioneAttiva()?.voce.id !== voce.id)
+              throw new Error(
+                'Per ripristinare una versione l’ente deve essere preso in carico da questo PC.',
+              );
             const byte = await scaricaVerificata(voce.id, daRipristinare!.versione);
             await eseguiBackup(db, voce, datiEnte.denominazione, 'prima-ripristino');
             await db.close();

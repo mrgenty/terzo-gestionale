@@ -242,11 +242,24 @@ export async function aperturaCloud(
   chiediInUso: (info: InfoInUso) => Promise<SceltaInUso>,
 ): Promise<EsitoApertura> {
   if (!cloudDisponibile()) return { db, sincronizzazione: null, sostituito: false };
+  smettiDiTracciare();
+  const { collegato, ...esito } = await allineaAllApertura(voce, db, chiediInUso);
+  // ente collegato ma senza presa: le modifiche vanno comunque segnate
+  if (collegato && !esito.sincronizzazione) tracciaModificheLocali(voce.id, collegato.modificato);
+  return esito;
+}
+
+async function allineaAllApertura(
+  voce: VoceEnte,
+  db: Db,
+  chiediInUso: (info: InfoInUso) => Promise<SceltaInUso>,
+): Promise<EsitoApertura & { collegato?: EnteLocaleCloud }> {
   const stato = await cloud.stato();
   const collegato = stato.enti[voce.id];
   if (!collegato) return { db, sincronizzazione: null, sostituito: false };
   if (!stato.collegato)
     return {
+      collegato,
       db,
       sincronizzazione: null,
       sostituito: false,
@@ -266,6 +279,7 @@ export async function aperturaCloud(
       });
       if (scelta === 'locale')
         return {
+          collegato,
           db,
           sincronizzazione: null,
           sostituito: false,
@@ -275,9 +289,9 @@ export async function aperturaCloud(
       try {
         presa = await cloud.richiesta('POST', `${percorsoEnte(collegato.ente)}/forza`);
       } catch (x) {
-        return { db, sincronizzazione: null, sostituito: false, avviso: avvisoErrore(x) };
+        return { collegato, db, sincronizzazione: null, sostituito: false, avviso: avvisoErrore(x) };
       }
-    } else return { db, sincronizzazione: null, sostituito: false, avviso: avvisoErrore(e) };
+    } else return { collegato, db, sincronizzazione: null, sostituito: false, avviso: avvisoErrore(e) };
   }
 
   const { corrente, epoca } = presa.stato;
@@ -287,6 +301,7 @@ export async function aperturaCloud(
     if (corrente < collegato.versione) {
       await rilascia(collegato.ente, epoca);
       return {
+        collegato,
         db,
         sincronizzazione: null,
         sostituito: false,
@@ -308,7 +323,7 @@ export async function aperturaCloud(
     await rilascia(collegato.ente, epoca);
     // se il database era già stato chiuso, si riapre la copia locale (che non è stata toccata)
     if (!sostituito) db = await riapriSeChiuso(voce, db);
-    return { db, sincronizzazione: null, sostituito: false, avviso: avvisoErrore(e) };
+    return { collegato, db, sincronizzazione: null, sostituito: false, avviso: avvisoErrore(e) };
   }
   const s = new Sincronizzazione(
     voce,
@@ -440,6 +455,8 @@ export class Sincronizzazione {
         errore:
           'Un altro dispositivo ha preso in carico l’ente. Le modifiche fatte qui da ora restano su questo PC: chiudi e riapri l’ente per lavorare sulla versione del cloud.',
       });
+      // da ora le modifiche restano qui: vanno comunque segnate, per non perderle alla riapertura
+      tracciaModificheLocali(this.voce.id, this.stato.modificato);
       for (const a of ascoltatoriPersa) a(this);
       return;
     }
@@ -504,7 +521,13 @@ export class Sincronizzazione {
   async chiudi() {
     if (this.stato.fase === 'chiusa') return;
     if (this.stato.fase !== 'persa') {
-      if (this.stato.modificato) await this.caricaOra().catch(() => undefined);
+      // se c'era già un caricamento in corso, quello non contiene le ultime modifiche: si ricarica
+      for (let i = 0; i < 3 && this.stato.modificato && this.fase() !== 'persa'; i++) {
+        const ok = await this.caricaOra()
+          .then(() => true)
+          .catch(() => false);
+        if (!ok) break;
+      }
       // la fase può essere cambiata durante il caricamento (presa persa)
       if (this.fase() !== 'persa') await rilascia(this.ente, this.epoca);
     }
@@ -554,5 +577,33 @@ export async function avviaDopoAttivazione(voce: VoceEnte, db: Db): Promise<Sinc
 export async function scollegaEnte(voce: VoceEnte) {
   const s = sincronizzazioneAttiva();
   if (s?.voce.id === voce.id) await s.chiudi();
+  smettiDiTracciare();
   await cloud.scollega(voce.id);
+}
+
+// ---------- modifiche fatte senza sincronizzazione ----------
+
+let tracciamento: (() => void) | null = null;
+
+/**
+ * Ente collegato ma aperto senza presa (rete assente, accesso scaduto, «solo su questo PC», presa
+ * persa): alla prima modifica lo si segna come modificato, così alla riapertura le modifiche vengono
+ * caricate o, se il cloud nel frattempo è andato avanti, salvate come copia separata.
+ */
+export function tracciaModificheLocali(idLocale: string, giaSegnato = false) {
+  smettiDiTracciare();
+  if (giaSegnato) return;
+  const smetti = iscriviModifiche((tabelle) => {
+    if (tabelle.length && tabelle.every((t) => t === MODIFICA_SOLO_LOCALE)) return;
+    smettiDiTracciare();
+    void cloud.segna(idLocale, { modificato: true }).catch(() => undefined);
+  });
+  tracciamento = () => {
+    smetti();
+    tracciamento = null;
+  };
+}
+
+export function smettiDiTracciare() {
+  tracciamento?.();
 }

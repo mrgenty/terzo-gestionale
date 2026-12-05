@@ -297,3 +297,41 @@ describe('sincronizzazione durante il lavoro', () => {
     );
   });
 });
+
+describe('modifiche senza sincronizzazione', () => {
+  it('aperto «solo su questo PC»: la prima modifica vera segna l’ente come modificato', async () => {
+    const chiamate = server({
+      enti: { loc1: { ente: 'ente_a', versione: 4, modificato: false } },
+      acquisisci: errore('in_uso', 409, { etichettaTitolare: 'x' }),
+    });
+    chiedi.mockResolvedValueOnce('locale');
+    const r = await aperturaCloud(voce, finto(), chiedi);
+    expect(r.sincronizzazione).toBeNull();
+    const segna = () => chiamate.filter((c) => c.comando === 'cloud_segna');
+    for (const a of h.ascoltatori) a(['solo-locale']);
+    expect(segna()).toHaveLength(0);
+    for (const a of h.ascoltatori) a(['movimenti']);
+    expect(segna()[0]?.argomenti).toMatchObject({ idLocale: 'loc1', modificato: true });
+    // basta una volta
+    for (const a of h.ascoltatori) a(['movimenti']);
+    expect(segna()).toHaveLength(1);
+  });
+
+  it('chiusura durante un caricamento: le modifiche arrivate nel frattempo vengono caricate prima del rilascio', async () => {
+    const chiamate = server({});
+    const db = finto();
+    const s = new Sincronizzazione(voce, db, 'ente_a', 3, 4, false);
+    s.avvia();
+    for (const a of h.ascoltatori) a(['soci']);
+    (db.esporta as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      for (const a of h.ascoltatori) a(['soci']);
+      return null;
+    });
+    const inCorso = s.caricaOra();
+    await s.chiudi();
+    await inCorso;
+    const caricamenti = chiamate.filter((c) => c.comando === 'cloud_carica');
+    expect(caricamenti).toHaveLength(2);
+    expect(chiamate.at(-1)?.argomenti.percorso).toBe('/v1/enti/ente_a/rilascia');
+  });
+});

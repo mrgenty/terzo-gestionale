@@ -22,6 +22,7 @@ import {
   cloud,
   cloudDisponibile,
   sincronizzazioneAttiva,
+  smettiDiTracciare,
   type InfoInUso,
   type SceltaInUso,
 } from './cloud';
@@ -319,6 +320,7 @@ function Avvio() {
         }
         backupFatto.current.delete(fase.voce.id);
         await sincronizzazioneAttiva()?.chiudi();
+        smettiDiTracciare();
         await fase.db.close();
         preferenza.scrivi('ultimoEnte', '');
         await mostraSelezione();

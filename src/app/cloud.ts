@@ -491,7 +491,8 @@ export class Sincronizzazione {
         this.aggiorna({
           fase: 'attiva',
           versione: r.versione.versione,
-          modificato: ancoraModificato,
+          // anche le modifiche arrivate mentre si salvava lo stato restano da caricare
+          modificato: this.contatore !== contatore,
           ultimoCaricamento: new Date().toISOString(),
           errore: null,
         });

@@ -25,6 +25,7 @@ import {
   scaricaVerificata,
   scollegaEnte,
   sincronizzazioneAttiva,
+  tracciaModificheLocali,
   versioniEnte,
   type Dispositivo,
   type InfoVersione,
@@ -494,6 +495,7 @@ function Dispositivi() {
 }
 
 function Account({ stato, ricarica }: { stato: StatoCloud; ricarica: () => Promise<void> }) {
+  const { voce } = useApp();
   const [cambia, setCambia] = React.useState(false);
   const [esci, setEsci] = React.useState(false);
   return (
@@ -522,6 +524,8 @@ function Account({ stato, ricarica }: { stato: StatoCloud; ricarica: () => Promi
         onConferma={async () => {
           await sincronizzazioneAttiva()?.chiudi();
           await cloud.esci();
+          // l'ente resta aperto: le modifiche da ora vanno segnate per la prossima sincronizzazione
+          if (stato.enti[voce.id]) tracciaModificheLocali(voce.id);
           await ricarica();
         }}
       />

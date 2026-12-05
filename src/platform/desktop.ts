@@ -207,7 +207,9 @@ export function creaPiattaformaDesktop(): Piattaforma {
         e.preventDefault();
         chiusuraInCorso = true;
         try {
-          await Promise.race([fn(), new Promise((r) => setTimeout(r, 8000))]);
+          // backup e, se c'è il cloud, ultimo caricamento: un minuto al massimo. Se non basta, le
+          // modifiche restano segnate e vengono caricate alla prossima apertura.
+          await Promise.race([fn(), new Promise((r) => setTimeout(r, 60_000))]);
         } finally {
           await w.destroy();
         }

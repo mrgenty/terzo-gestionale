@@ -83,6 +83,12 @@ vale solo per quello. Invito e account cambiano nella stessa transazione; l'invi
 Cambio password e reimpostazione chiedono le nuove `chiavePrincipale` di **tutti** gli enti dell'account. Cambiare
 la chiave principale renderebbe inutilizzabili quelle vecchie.
 
+Le chiavi dell'account hanno una **generazione**, che cambia a ogni rotazione:
+- la rotazione riesce solo se gli enti dell'account sono ancora quelli elencati, altrimenti risponde 409
+  `conflitto_chiavi` e non cambia nulla;
+- un ente si attiva solo da una sessione della generazione corrente, così nessun ente resta protetto con una
+  chiave principale già sostituita.
+
 ### Enti
 
 | Rotta | Corpo | Risposta |
@@ -135,6 +141,8 @@ Altre regole:
 - **Quota:** 500 MB per ente, contando le versioni che restano dopo la rotazione.
 - **Un solo caricamento in attesa per ente:** un nuovo `prepara` annulla il precedente.
 - I caricamenti non confermati entro 15 minuti si eliminano.
+- Gli oggetti annullati, ruotati o di un ente eliminato si cancellano subito. Una pulizia finale avviene quando
+  ogni indirizzo di caricamento che poteva ricrearli è scaduto.
 
 ### Trasferimenti
 

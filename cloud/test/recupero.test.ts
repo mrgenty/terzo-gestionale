@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: EUPL-1.2
 /** Cambio password e recupero con il codice di recupero. */
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { api, b64, nuovoEnte, registra } from './aiuti';
+import { ruotaChiavi, statoChiavi } from '../src/account';
+import { altroDispositivo, api, b64, nuovoEnte, registra } from './aiuti';
 
 describe('cambio password', () => {
   it('richiede la chiave attuale e le nuove chiavi di tutti gli enti', async () => {
@@ -152,5 +154,68 @@ describe('recupero', () => {
           enti: [],
         }),
       ).toMatchObject({ stato: 403, dati: { errore: 'recupero_negato' } });
+  });
+});
+
+describe('generazione delle chiavi dell’account', () => {
+  const corpoEnte = () => ({
+    nome: b64(48),
+    chiavePrincipale: b64(72),
+    chiaveRecupero: b64(72),
+    provaRecupero: b64(32),
+  });
+
+  it('una sessione nata prima di una rotazione non può attivare enti', async () => {
+    const u = await registra();
+    const altro = await altroDispositivo(u);
+    // rotazione avvenuta dopo che la richiesta di «altro» è stata autenticata
+    await env.DB.prepare('UPDATE account SET generazione = generazione + 1 WHERE id = ?')
+      .bind(u.account)
+      .run();
+    const r = await api('POST', '/v1/enti', corpoEnte(), altro.token);
+    expect(r).toMatchObject({ stato: 409, dati: { errore: 'conflitto_chiavi' } });
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM enti WHERE account_id = ?')
+      .bind(u.account)
+      .first<{ n: number }>();
+    expect(n!.n).toBe(0);
+  });
+
+  it('la rotazione fallisce se nel frattempo è stato attivato un ente, e non cambia nulla', async () => {
+    const u = await registra();
+    const e1 = await nuovoEnte(u);
+    const attesa = await statoChiavi(env, u.account);
+    // un altro dispositivo attiva un ente tra la lettura e la rotazione
+    const e2 = await nuovoEnte(await altroDispositivo(u));
+    const prima = await env.DB.prepare('SELECT sale, impronta_accesso, generazione FROM account WHERE id = ?')
+      .bind(u.account)
+      .first();
+    const ok = await ruotaChiavi(env, {
+      account: u.account,
+      attesa,
+      nuovaSale: b64(16),
+      nuovaImpronta: 'f'.repeat(64),
+      chiavi: new Map([[e1, { chiavePrincipale: b64(72) }]]),
+      sessioneDaTenere: null,
+    });
+    expect(ok).toBe(false);
+    expect(
+      await env.DB.prepare('SELECT sale, impronta_accesso, generazione FROM account WHERE id = ?')
+        .bind(u.account)
+        .first(),
+    ).toEqual(prima);
+    expect((await api('GET', '/v1/account', undefined, u.token)).stato).toBe(200);
+    expect((await api('GET', `/v1/enti/${e2}`, undefined, u.token)).stato).toBe(200);
+  });
+
+  it('dopo il cambio password la sessione corrente attiva enti con la nuova generazione', async () => {
+    const u = await registra();
+    const ok = await api(
+      'POST',
+      '/v1/account/password',
+      { chiaveAccesso: u.chiaveAccesso, nuovaSale: b64(16), nuovaChiaveAccesso: b64(32), enti: [] },
+      u.token,
+    );
+    expect(ok.stato).toBe(200);
+    expect((await api('POST', '/v1/enti', corpoEnte(), u.token)).stato).toBe(201);
   });
 });

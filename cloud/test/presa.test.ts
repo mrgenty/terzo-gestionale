@@ -309,6 +309,66 @@ describe('versioni: scrittura condizionale', () => {
   });
 });
 
+describe('pulizia di R2', () => {
+  const righeDaEliminare = (ente: string) =>
+    runInDurableObject(env.ENTE.getByName(ente), (_o, stato) =>
+      stato.storage.sql
+        .exec<{ chiave: string; fino: number }>('SELECT chiave, fino FROM da_eliminare')
+        .toArray(),
+    );
+
+  it('un caricamento annullato ricreato da un indirizzo ancora valido viene eliminato alla pulizia finale', async () => {
+    const { a, ente } = await dueDispositivi();
+    await acquisisci(a, ente);
+    const pa = await api(
+      'POST',
+      `/v1/enti/${ente}/prepara`,
+      { epoca: 1, versioneBase: 0, dimensione: 10 },
+      a.token,
+    );
+    const chiaveA = new URL(pa.dati.trasferimento.url).searchParams.get('chiave')!;
+    // B annulla A ed è confermato prima che l'indirizzo di A scada
+    expect((await caricaVersione(a, ente, 1, 0, pacchetto(10))).stato).toBe(200);
+    // il promemoria di A resta finché il suo indirizzo potrebbe ancora scrivere
+    expect((await righeDaEliminare(ente)).map((r) => r.chiave)).toEqual([chiaveA]);
+    // PUT tardivo con l'indirizzo firmato di A (come farebbe un URL S3 diretto)
+    await env.ARCHIVIO.put(chiaveA, pacchetto(10));
+    const o = env.ENTE.getByName(ente);
+    await runInDurableObject(o, (_x, stato) => {
+      stato.storage.sql.exec('UPDATE da_eliminare SET fino = ?', Date.now() - 1);
+    });
+    expect(await runDurableObjectAlarm(o)).toBe(true);
+    expect(await env.ARCHIVIO.head(chiaveA)).toBeNull();
+    expect(await righeDaEliminare(ente)).toEqual([]);
+    // la versione confermata resta
+    expect((await env.ARCHIVIO.list({ prefix: `enti/${ente}/` })).objects).toHaveLength(1);
+  });
+
+  it('dopo l’eliminazione dell’ente un caricamento tardivo non lascia pacchetti orfani', async () => {
+    const { a, ente } = await dueDispositivi();
+    await acquisisci(a, ente);
+    const p = await api(
+      'POST',
+      `/v1/enti/${ente}/prepara`,
+      { epoca: 1, versioneBase: 0, dimensione: 10 },
+      a.token,
+    );
+    const chiave = new URL(p.dati.trasferimento.url).searchParams.get('chiave')!;
+    expect((await api('DELETE', `/v1/enti/${ente}`, { chiaveAccesso: a.chiaveAccesso }, a.token)).stato).toBe(
+      200,
+    );
+    await env.ARCHIVIO.put(chiave, pacchetto(10));
+    const o = env.ENTE.getByName(ente);
+    // l'ente non esiste più per l'API
+    expect((await o.stato()).ok).toBe(false);
+    await runInDurableObject(o, (_x, stato) => {
+      stato.storage.sql.exec('UPDATE eliminazione SET fino = ?', Date.now() - 1);
+    });
+    expect(await runDurableObjectAlarm(o)).toBe(true);
+    expect((await env.ARCHIVIO.list({ prefix: `enti/${ente}/` })).objects).toHaveLength(0);
+  });
+});
+
 describe('quota e dimensioni', () => {
   // nei test: quota 1000 byte, 3 versioni conservate
   it('rifiuta un pacchetto più grande della quota', async () => {

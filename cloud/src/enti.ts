@@ -63,9 +63,14 @@ export async function attivaEnte(req: Request, env: Env, s: Sessione): Promise<R
 
   const id = nuovoId('ente');
   esito(await stub(env, id).inizializza(id));
-  await env.DB.prepare(
+  // l'ente nasce solo se la sessione appartiene ancora alla generazione corrente delle chiavi:
+  // dopo un cambio password la sua chiavePrincipale sarebbe protetta con la chiave vecchia
+  const r = await env.DB.prepare(
     `INSERT INTO enti (id, account_id, nome, chiave_principale, chiave_recupero, impronta_recupero, creato)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+     SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
+       SELECT 1 FROM sessioni s JOIN account a ON a.id = s.account_id
+       WHERE s.impronta = ? AND s.account_id = ? AND s.generazione = a.generazione
+     )`,
   )
     .bind(
       id,
@@ -75,8 +80,18 @@ export async function attivaEnte(req: Request, env: Env, s: Sessione): Promise<R
       chiaveRecupero,
       await impronta(prova),
       new Date().toISOString(),
+      s.impronta,
+      s.account,
     )
     .run();
+  if (!r.meta.changes) {
+    await stub(env, id).elimina();
+    throw new ErroreApi(
+      409,
+      'conflitto_chiavi',
+      'Le chiavi dell’account sono cambiate: accedi di nuovo e riprova.',
+    );
+  }
   return json({ id, quota: limiti(env).quota, maxVersioni: limiti(env).maxVersioni }, 201);
 }
 

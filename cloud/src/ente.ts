@@ -80,6 +80,10 @@ export class Ente extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
+    this.crea();
+  }
+
+  private crea() {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS stato (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -106,7 +110,11 @@ export class Ente extends DurableObject<Env> {
         epoca INTEGER NOT NULL,
         scade INTEGER NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS da_eliminare (chiave TEXT PRIMARY KEY);
+      -- oggetti da eliminare da R2; la riga resta fino a «fino», oltre il quale nessun indirizzo
+      -- di caricamento firmato può più ricrearli
+      CREATE TABLE IF NOT EXISTS da_eliminare (chiave TEXT PRIMARY KEY, fino INTEGER NOT NULL DEFAULT 0);
+      -- ente eliminato: pulizia finale del prefisso R2 quando gli indirizzi firmati sono scaduti
+      CREATE TABLE IF NOT EXISTS eliminazione (id INTEGER PRIMARY KEY CHECK (id = 1), ente TEXT NOT NULL, fino INTEGER NOT NULL);
     `);
   }
 
@@ -164,21 +172,35 @@ export class Ente extends DurableObject<Env> {
     return { ok: true, stato: this.statoPubblico(r) };
   }
 
-  /** Elimina tutti gli oggetti R2 dell'ente e lo stato (diritto alla cancellazione). */
-  async elimina(): Promise<Esito<{ oggetti: number }>> {
-    const r = this.riga();
+  /** Cancella da R2 tutti gli oggetti con il prefisso dell'ente. */
+  private async svuotaPrefisso(ente: string): Promise<number> {
     let oggetti = 0;
-    if (r) {
-      let cursore: string | undefined;
-      do {
-        const elenco = await this.env.ARCHIVIO.list({ prefix: `enti/${r.ente}/`, cursor: cursore });
-        if (elenco.objects.length) await this.env.ARCHIVIO.delete(elenco.objects.map((o) => o.key));
-        oggetti += elenco.objects.length;
-        cursore = elenco.truncated ? elenco.cursor : undefined;
-      } while (cursore);
-    }
+    let cursore: string | undefined;
+    do {
+      const elenco = await this.env.ARCHIVIO.list({ prefix: `enti/${ente}/`, cursor: cursore });
+      if (elenco.objects.length) await this.env.ARCHIVIO.delete(elenco.objects.map((o) => o.key));
+      oggetti += elenco.objects.length;
+      cursore = elenco.truncated ? elenco.cursor : undefined;
+    } while (cursore);
+    return oggetti;
+  }
+
+  /**
+   * Elimina tutti gli oggetti R2 dell'ente e lo stato (diritto alla cancellazione). Resta solo un
+   * promemoria: alla scadenza degli indirizzi firmati ancora validi il prefisso si svuota di nuovo,
+   * così un caricamento arrivato in ritardo non lascia pacchetti orfani.
+   */
+  async elimina(ora = Date.now()): Promise<Esito<{ oggetti: number }>> {
+    const r = this.riga();
+    const oggetti = r ? await this.svuotaPrefisso(r.ente) : 0;
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
+    this.crea();
+    if (r) {
+      const fino = ora + DURATA_CARICAMENTO_MS;
+      this.sql.exec('INSERT INTO eliminazione (id, ente, fino) VALUES (1, ?, ?)', r.ente, fino);
+      await this.ctx.storage.setAlarm(fino);
+    }
     return { ok: true, oggetti };
   }
 
@@ -299,7 +321,8 @@ export class Ente extends DurableObject<Env> {
     if (quota) return quota;
 
     // un solo caricamento in attesa per ente: i precedenti si annullano
-    this.sql.exec('INSERT OR IGNORE INTO da_eliminare (chiave) SELECT chiave FROM caricamenti');
+    for (const c of this.sql.exec<RigaCaricamento>('SELECT * FROM caricamenti').toArray())
+      this.segnaDaEliminare(c.chiave, c.scade);
     this.sql.exec('DELETE FROM caricamenti');
 
     const id = crypto.randomUUID();
@@ -379,7 +402,8 @@ export class Ente extends DurableObject<Env> {
       )
       .toArray();
     for (const v of vecchie) {
-      this.sql.exec('INSERT OR IGNORE INTO da_eliminare (chiave) VALUES (?)', v.chiave);
+      // l'indirizzo di caricamento di una versione recente potrebbe essere ancora valido
+      this.segnaDaEliminare(v.chiave, v.creata + DURATA_CARICAMENTO_MS);
       this.sql.exec('DELETE FROM versioni WHERE versione = ?', v.versione);
     }
     const nuova = this.sql.exec<RigaVersione>('SELECT * FROM versioni WHERE versione = ?', c.versione).one();
@@ -389,7 +413,7 @@ export class Ente extends DurableObject<Env> {
   }
 
   private async annullaCaricamento(c: RigaCaricamento) {
-    this.sql.exec('INSERT OR IGNORE INTO da_eliminare (chiave) VALUES (?)', c.chiave);
+    this.segnaDaEliminare(c.chiave, c.scade);
     this.sql.exec('DELETE FROM caricamenti WHERE id = ?', c.id);
     await this.svuotaDaEliminare();
   }
@@ -425,29 +449,59 @@ export class Ente extends DurableObject<Env> {
     if (attuale == null || attuale > quando) await this.ctx.storage.setAlarm(quando);
   }
 
-  private async svuotaDaEliminare() {
-    const chiavi = this.sql.exec<{ chiave: string }>('SELECT chiave FROM da_eliminare LIMIT 1000').toArray();
-    if (!chiavi.length) return;
+  /**
+   * Accoda un oggetto da eliminare. La riga resta almeno fino a `fino` (scadenza dell'ultimo
+   * indirizzo firmato che potrebbe scriverlo): un PUT arrivato dopo la prima eliminazione
+   * ricreerebbe l'oggetto, e la pulizia finale lo toglie di nuovo.
+   */
+  private segnaDaEliminare(chiave: string, fino: number) {
+    this.sql.exec(
+      'INSERT INTO da_eliminare (chiave, fino) VALUES (?, ?) ON CONFLICT (chiave) DO UPDATE SET fino = MAX(fino, excluded.fino)',
+      chiave,
+      fino,
+    );
+  }
+
+  private async svuotaDaEliminare(ora = Date.now()) {
+    const righe = this.sql
+      .exec<{
+        chiave: string;
+        fino: number;
+      }>('SELECT chiave, fino FROM da_eliminare ORDER BY fino LIMIT 1000')
+      .toArray();
+    if (!righe.length) return;
     try {
-      await this.env.ARCHIVIO.delete(chiavi.map((c) => c.chiave));
-      for (const c of chiavi) this.sql.exec('DELETE FROM da_eliminare WHERE chiave = ?', c.chiave);
+      await this.env.ARCHIVIO.delete(righe.map((c) => c.chiave));
     } catch {
-      await this.programmaPulizia(Date.now() + 60_000); // si riprova più tardi
+      await this.programmaPulizia(ora + 60_000); // si riprova più tardi
+      return;
     }
+    for (const c of righe)
+      if (c.fino <= ora)
+        this.sql.exec('DELETE FROM da_eliminare WHERE chiave = ? AND fino <= ?', c.chiave, ora);
+    const prossimo = this.sql.exec<{ f: number | null }>('SELECT MIN(fino) AS f FROM da_eliminare').one().f;
+    if (prossimo != null) await this.programmaPulizia(Math.max(prossimo, ora + 1000));
   }
 
   async alarm() {
-    if (!this.riga()) return;
     const ora = Date.now();
-    this.sql.exec(
-      'INSERT OR IGNORE INTO da_eliminare (chiave) SELECT chiave FROM caricamenti WHERE scade <= ?',
-      ora,
-    );
+    const eliminazione = this.sql
+      .exec<{ ente: string; fino: number }>('SELECT ente, fino FROM eliminazione')
+      .toArray()[0];
+    if (eliminazione) {
+      await this.svuotaPrefisso(eliminazione.ente);
+      if (eliminazione.fino <= ora) await this.ctx.storage.deleteAll();
+      else await this.ctx.storage.setAlarm(eliminazione.fino);
+      return;
+    }
+    if (!this.riga()) return;
+    for (const c of this.sql
+      .exec<RigaCaricamento>('SELECT * FROM caricamenti WHERE scade <= ?', ora)
+      .toArray())
+      this.segnaDaEliminare(c.chiave, c.scade);
     this.sql.exec('DELETE FROM caricamenti WHERE scade <= ?', ora);
-    await this.svuotaDaEliminare();
+    await this.svuotaDaEliminare(ora);
     const prossimo = this.sql.exec<{ s: number | null }>('SELECT MIN(scade) AS s FROM caricamenti').one().s;
-    const restano = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM da_eliminare').one().n;
-    if (restano) await this.programmaPulizia(ora + 60_000);
-    else if (prossimo != null) await this.programmaPulizia(prossimo);
+    if (prossimo != null) await this.programmaPulizia(prossimo);
   }
 }

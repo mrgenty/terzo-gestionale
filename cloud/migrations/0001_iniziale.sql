@@ -7,6 +7,7 @@ CREATE TABLE account (
   email TEXT NOT NULL UNIQUE,
   sale TEXT NOT NULL,                 -- base64, sale di Argon2id scelto dal programma
   impronta_accesso TEXT NOT NULL,     -- SHA-256 esadecimale della chiave di accesso
+  generazione INTEGER NOT NULL DEFAULT 0, -- cambia a ogni cambio password o recupero
   creato TEXT NOT NULL
 );
 
@@ -31,7 +32,8 @@ CREATE TABLE sessioni (
   impronta TEXT PRIMARY KEY,          -- SHA-256 esadecimale del token
   account_id TEXT NOT NULL REFERENCES account (id) ON DELETE CASCADE,
   dispositivo_id TEXT NOT NULL REFERENCES dispositivi (id) ON DELETE CASCADE,
-  scade TEXT NOT NULL
+  scade TEXT NOT NULL,
+  generazione INTEGER NOT NULL        -- generazione delle chiavi dell'account alla creazione
 );
 CREATE INDEX sessioni_account ON sessioni (account_id);
 

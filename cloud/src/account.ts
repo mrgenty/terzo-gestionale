@@ -62,9 +62,10 @@ async function nuovaSessione(env: Env, account: string, dispositivo: string) {
   const token = base64url(casuale(32));
   const scade = new Date(Date.now() + DURATA_SESSIONE_MS).toISOString();
   await env.DB.batch([
+    // la sessione nasce con la generazione corrente delle chiavi dell'account
     env.DB.prepare(
-      'INSERT INTO sessioni (impronta, account_id, dispositivo_id, scade) VALUES (?, ?, ?, ?)',
-    ).bind(await sha256(token), account, dispositivo, scade),
+      'INSERT INTO sessioni (impronta, account_id, dispositivo_id, scade, generazione) SELECT ?, ?, ?, ?, generazione FROM account WHERE id = ?',
+    ).bind(await sha256(token), account, dispositivo, scade, account),
     env.DB.prepare('UPDATE dispositivi SET ultimo_uso = ? WHERE id = ?').bind(ora(), dispositivo),
     env.DB.prepare('DELETE FROM sessioni WHERE account_id = ? AND scade <= ?').bind(account, ora()),
   ]);
@@ -228,30 +229,17 @@ export async function cambiaPassword(req: Request, env: Env, s: Sessione): Promi
   await controllaChiave(env, s.account, base64(d, 'chiaveAccesso', 32, 32));
   const nuovaSale = base64(d, 'nuovaSale', 16, 64);
   const nuovaChiave = base64(d, 'nuovaChiaveAccesso', 32, 32);
-  const { results } = await env.DB.prepare('SELECT id FROM enti WHERE account_id = ?')
-    .bind(s.account)
-    .all<{ id: string }>();
-  const chiavi = chiaviPerEnte(
-    d,
-    'enti',
-    results.map((r) => r.id),
-    false,
-  );
-  await env.DB.batch([
-    env.DB.prepare('UPDATE account SET sale = ?, impronta_accesso = ? WHERE id = ?').bind(
-      nuovaSale,
-      await impronta(nuovaChiave),
-      s.account,
-    ),
-    ...[...chiavi].map(([ente, c]) =>
-      env.DB.prepare('UPDATE enti SET chiave_principale = ? WHERE id = ? AND account_id = ?').bind(
-        c.chiavePrincipale,
-        ente,
-        s.account,
-      ),
-    ),
-    env.DB.prepare('DELETE FROM sessioni WHERE account_id = ? AND impronta <> ?').bind(s.account, s.impronta),
-  ]);
+  const attesa = await statoChiavi(env, s.account);
+  const chiavi = chiaviPerEnte(d, 'enti', attesa.enti, false);
+  const ok = await ruotaChiavi(env, {
+    account: s.account,
+    attesa,
+    nuovaSale,
+    nuovaImpronta: await impronta(nuovaChiave),
+    chiavi,
+    sessioneDaTenere: s.impronta,
+  });
+  if (!ok) throw conflittoChiavi();
   return json({ ok: true });
 }
 
@@ -288,33 +276,102 @@ export async function reimposta(req: Request, env: Env): Promise<Response> {
   const nuovaChiave = base64(d, 'nuovaChiaveAccesso', 32, 32);
   const a = await env.DB.prepare('SELECT id FROM account WHERE email = ?').bind(mail).first<{ id: string }>();
   if (!a) throw negatoRecupero();
-  const { results } = await env.DB.prepare('SELECT id FROM enti WHERE account_id = ?')
-    .bind(a.id)
-    .all<{ id: string }>();
-  if (!results.length) throw negatoRecupero();
-  const chiavi = chiaviPerEnte(
-    d,
-    'enti',
-    results.map((r) => r.id),
-    true,
-  );
+  const attesa = await statoChiavi(env, a.id);
+  if (!attesa.enti.length) throw negatoRecupero();
+  const chiavi = chiaviPerEnte(d, 'enti', attesa.enti, true);
   for (const [ente, c] of chiavi) await enteConProva(env, mail, ente, c.prova!);
-  await env.DB.batch([
-    env.DB.prepare('UPDATE account SET sale = ?, impronta_accesso = ? WHERE id = ?').bind(
-      nuovaSale,
-      await impronta(nuovaChiave),
-      a.id,
-    ),
-    ...[...chiavi].map(([ente, c]) =>
-      env.DB.prepare('UPDATE enti SET chiave_principale = ? WHERE id = ? AND account_id = ?').bind(
-        c.chiavePrincipale,
-        ente,
-        a.id,
-      ),
-    ),
-    env.DB.prepare('DELETE FROM sessioni WHERE account_id = ?').bind(a.id),
-  ]);
+  const ok = await ruotaChiavi(env, {
+    account: a.id,
+    attesa,
+    nuovaSale,
+    nuovaImpronta: await impronta(nuovaChiave),
+    chiavi,
+    sessioneDaTenere: null,
+  });
+  if (!ok) throw conflittoChiavi();
   return json({ ok: true });
+}
+
+// ---------- rotazione delle chiavi ----------
+
+/**
+ * Le chiavi dell'account hanno una *generazione*, che cambia a ogni cambio password o recupero.
+ * Ogni sessione ricorda la generazione con cui è nata e può attivare enti solo se è ancora quella
+ * corrente; la rotazione riesce solo se l'insieme degli enti non è cambiato nel frattempo. Così
+ * nessun ente resta protetto con una chiave principale ormai sostituita.
+ */
+export interface StatoChiavi {
+  generazione: number;
+  enti: string[];
+}
+
+export async function statoChiavi(env: Env, account: string): Promise<StatoChiavi> {
+  const [a, e] = await env.DB.batch([
+    env.DB.prepare('SELECT generazione FROM account WHERE id = ?').bind(account),
+    env.DB.prepare('SELECT id FROM enti WHERE account_id = ?').bind(account),
+  ]);
+  const generazione = (a.results[0] as { generazione: number } | undefined)?.generazione ?? -1;
+  return { generazione, enti: (e.results as { id: string }[]).map((r) => r.id) };
+}
+
+const conflittoChiavi = () =>
+  new ErroreApi(
+    409,
+    'conflitto_chiavi',
+    'Gli enti o le chiavi dell’account sono cambiati nel frattempo: riprova.',
+  );
+
+/** Applica la rotazione in un'unica transazione; `false` se nel frattempo è cambiato qualcosa. */
+export async function ruotaChiavi(
+  env: Env,
+  r: {
+    account: string;
+    attesa: StatoChiavi;
+    nuovaSale: string;
+    nuovaImpronta: string;
+    chiavi: Map<string, { chiavePrincipale: string }>;
+    sessioneDaTenere: string | null;
+  },
+): Promise<boolean> {
+  const nuova = r.attesa.generazione + 1;
+  // le istruzioni successive valgono solo se la prima ha ruotato davvero le chiavi
+  const ruotata = 'EXISTS (SELECT 1 FROM account WHERE id = ? AND generazione = ? AND impronta_accesso = ?)';
+  const g = [r.account, nuova, r.nuovaImpronta];
+  const risultati = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE account SET sale = ?, impronta_accesso = ?, generazione = ?
+       WHERE id = ? AND generazione = ?
+         AND (SELECT COUNT(*) FROM enti WHERE account_id = ?) = ?
+         AND (SELECT COUNT(*) FROM enti WHERE account_id = ? AND id IN (SELECT value FROM json_each(?))) = ?`,
+    ).bind(
+      r.nuovaSale,
+      r.nuovaImpronta,
+      nuova,
+      r.account,
+      r.attesa.generazione,
+      r.account,
+      r.attesa.enti.length,
+      r.account,
+      JSON.stringify(r.attesa.enti),
+      r.attesa.enti.length,
+    ),
+    ...[...r.chiavi].map(([ente, c]) =>
+      env.DB.prepare(
+        `UPDATE enti SET chiave_principale = ? WHERE id = ? AND account_id = ? AND ${ruotata}`,
+      ).bind(c.chiavePrincipale, ente, r.account, ...g),
+    ),
+    env.DB.prepare(`UPDATE sessioni SET generazione = ? WHERE impronta = ? AND ${ruotata}`).bind(
+      nuova,
+      r.sessioneDaTenere ?? '',
+      ...g,
+    ),
+    env.DB.prepare(`DELETE FROM sessioni WHERE account_id = ? AND impronta <> ? AND ${ruotata}`).bind(
+      r.account,
+      r.sessioneDaTenere ?? '',
+      ...g,
+    ),
+  ]);
+  return risultati[0].meta.changes === 1;
 }
 
 // ---------- dispositivi ----------

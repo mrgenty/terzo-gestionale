@@ -257,7 +257,13 @@ function EnteCorrente({ stato, ricarica }: { stato: StatoCloud; ricarica: () => 
         onPassword={async (password) => {
           const s = sincronizzazioneAttiva();
           if (s?.voce.id === voce.id) await s.chiudi();
-          await cloud.eliminaEnte(voce.id, password);
+          try {
+            await cloud.eliminaEnte(voce.id, password);
+          } catch (x) {
+            // l'ente resta collegato: le modifiche da ora vanno segnate per la prossima sincronizzazione
+            if (s?.voce.id === voce.id) tracciaModificheLocali(voce.id);
+            throw x;
+          }
           toast.success('Ente eliminato dal cloud');
           await ricarica();
         }}
@@ -542,7 +548,13 @@ function Account({ stato, ricarica }: { stato: StatoCloud; ricarica: () => Promi
         testoConferma="Elimina account"
         onPassword={async (password) => {
           await sincronizzazioneAttiva()?.chiudi();
-          await cloud.eliminaAccount(password);
+          try {
+            await cloud.eliminaAccount(password);
+          } catch (x) {
+            // l'account resta: le modifiche da ora vanno segnate per la prossima sincronizzazione
+            if (stato.enti[voce.id]) tracciaModificheLocali(voce.id);
+            throw x;
+          }
           smettiDiTracciare();
           toast.success('Account del cloud eliminato');
           await ricarica();

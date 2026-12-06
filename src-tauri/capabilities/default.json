@@ -40,7 +40,10 @@
     },
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://github.com/mrgenty/terzo-gestionale/releases/*" }]
+      "allow": [
+        { "url": "https://github.com/mrgenty/terzo-gestionale/releases/*" },
+        { "url": "https://terzogestionale.app/privacy" }
+      ]
     }
   ]
 }

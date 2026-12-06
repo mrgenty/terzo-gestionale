@@ -264,6 +264,11 @@ il programma fa sempre un backup; la versione ripristinata diventa poi la più r
 **Password dimenticata**: nella scheda *Password dimenticata* inserisci una nuova password e il codice di
 recupero di ogni ente. Gli enti per cui non hai il codice restano solo sui PC dove sono già presenti.
 
+**Eliminare i dati dal cloud**: **Elimina dal cloud** (nella scheda dell'ente) cancella l'ente con tutte le sue
+versioni; **Elimina account** cancella l'account, tutti i suoi enti e i dispositivi collegati. In entrambi i casi
+le copie sui PC restano e diventano solo locali. Come vengono trattati i dati è spiegato nell'[informativa
+privacy](https://terzogestionale.app/privacy).
+
 ## 13. Importare da Excel
 
 Se tenevi soci o movimenti in un foglio Excel o CSV:

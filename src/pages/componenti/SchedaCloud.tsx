@@ -25,6 +25,7 @@ import {
   scaricaVerificata,
   scollegaEnte,
   sincronizzazioneAttiva,
+  smettiDiTracciare,
   tracciaModificheLocali,
   versioniEnte,
   type Dispositivo,
@@ -498,6 +499,7 @@ function Account({ stato, ricarica }: { stato: StatoCloud; ricarica: () => Promi
   const { voce } = useApp();
   const [cambia, setCambia] = React.useState(false);
   const [esci, setEsci] = React.useState(false);
+  const [elimina, setElimina] = React.useState(false);
   return (
     <Card>
       <CardHeader
@@ -510,6 +512,9 @@ function Account({ stato, ricarica }: { stato: StatoCloud; ricarica: () => Promi
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setEsci(true)}>
               <LogOut /> Esci
+            </Button>
+            <Button variant="ghost" size="sm" className="text-uscita" onClick={() => setElimina(true)}>
+              <Trash2 /> Elimina account
             </Button>
           </div>
         }
@@ -526,6 +531,20 @@ function Account({ stato, ricarica }: { stato: StatoCloud; ricarica: () => Promi
           await cloud.esci();
           // l'ente resta aperto: le modifiche da ora vanno segnate per la prossima sincronizzazione
           if (stato.enti[voce.id]) tracciaModificheLocali(voce.id);
+          await ricarica();
+        }}
+      />
+      <DialogoPassword
+        aperto={elimina}
+        onAperto={setElimina}
+        titolo="Eliminare l’account del cloud?"
+        descrizione="Vengono eliminati dal cloud l’account, tutti i suoi enti con ogni versione e i dispositivi collegati. Le copie degli enti sui PC restano e diventano solo locali. L’operazione non si può annullare."
+        testoConferma="Elimina account"
+        onPassword={async (password) => {
+          await sincronizzazioneAttiva()?.chiudi();
+          await cloud.eliminaAccount(password);
+          smettiDiTracciare();
+          toast.success('Account del cloud eliminato');
           await ricarica();
         }}
       />

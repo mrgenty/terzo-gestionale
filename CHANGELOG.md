@@ -3,6 +3,18 @@
 Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le versioni seguono il
 [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+### Aggiunto
+
+- **Elimina account** in Impostazioni › Cloud: cancella dal cloud l'account, tutti i suoi enti con ogni versione e
+  i dispositivi collegati. Le copie sui PC restano e diventano solo locali.
+- Link all'informativa privacy nella registrazione al cloud e in Impostazioni › Informazioni.
+
+### Modificato
+
+- Impostazioni › Informazioni descrive il cloud facoltativo accanto al funzionamento senza rete.
+
 ## [0.4.0] – 2026-12-05 (beta)
 
 Prima versione beta. Non cambia lo schema del database.

@@ -124,6 +124,7 @@ pub fn run() {
             cloud::comandi::cloud_collega_ente,
             cloud::comandi::cloud_scollega,
             cloud::comandi::cloud_elimina_ente,
+            cloud::comandi::cloud_elimina_account,
             cloud::comandi::cloud_segna,
             cloud::comandi::cloud_percorso_copia,
             cloud::comandi::cloud_carica,

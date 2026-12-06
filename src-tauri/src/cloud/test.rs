@@ -217,6 +217,27 @@ fn flusso_completo_contro_il_server() {
             .await
             .unwrap();
         assert!(pc3.enti_remoti().await.unwrap().is_empty());
+
+        // eliminazione dell'account: sul PC restano solo il server e nessun collegamento
+        assert!(pc3
+            .elimina_account("password sbagliata!".into())
+            .await
+            .is_err());
+        pc3.elimina_account("password dopo il recupero".into())
+            .await
+            .unwrap();
+        let st = pc3.stato().await;
+        assert!(!st.collegato && st.enti.is_empty());
+        let e = pc3
+            .accedi(
+                &server,
+                &email,
+                "password dopo il recupero".into(),
+                "PC nuovo",
+            )
+            .await
+            .unwrap_err();
+        assert!(e.stato == 401 || e.stato == 403 || e.stato == 404, "{e}");
         let _ = json!(null);
     });
 }

@@ -662,6 +662,27 @@ impl Servizio {
         self.scollega(id_locale).await
     }
 
+    /// Elimina l'account dal cloud: enti con tutte le versioni, dispositivi e sessioni.
+    /// Gli archivi locali restano; su questo PC si azzerano account e collegamenti.
+    pub async fn elimina_account(&self, password: String) -> Esito<()> {
+        let accesso = self.chiave_accesso(password).await?;
+        self.con_sessione(
+            "DELETE",
+            "/v1/account",
+            Some(&json!({ "chiaveAccesso": b64(&*accesso) })),
+        )
+        .await?;
+        let mut a = self.archivio.lock().await;
+        *a = Archivio {
+            server: std::mem::take(&mut a.server),
+            ..Archivio::default()
+        };
+        let copia = a.clone();
+        drop(a);
+        *self.principale.lock().unwrap() = None;
+        self.salva(&copia).await
+    }
+
     pub async fn segna(
         &self,
         id_locale: &str,
@@ -999,6 +1020,11 @@ pub mod comandi {
         password: String,
     ) -> Result<(), Errore> {
         s.elimina_ente(&id_locale, password).await
+    }
+
+    #[tauri::command]
+    pub async fn cloud_elimina_account(s: S<'_>, password: String) -> Result<(), Errore> {
+        s.elimina_account(password).await
     }
 
     #[tauri::command]

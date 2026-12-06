@@ -52,6 +52,7 @@ import { aggiornamentiDisponibili, versioneInstallata } from '@/app/aggiornament
 import { SchedaAggiornamenti } from './componenti/SchedaAggiornamenti';
 import { SchedaCloud } from './componenti/SchedaCloud';
 import { cloudDisponibile } from '@/app/cloud';
+import { apriInformativaPrivacy } from '@/app/informativa';
 import { Button } from '@/ui/button';
 import {
   Avviso,
@@ -888,9 +889,13 @@ function SchedaInfo() {
           <div className="font-medium">Dove sono i dati</div>
           <p className="break-all text-sm text-muted-foreground">{archivio}</p>
           <p className="text-sm text-muted-foreground">
-            Nessun dato dell&apos;ente viene inviato in rete: niente account, niente telemetria. L&apos;unico
-            collegamento è il controllo degli aggiornamenti su GitHub, che puoi disattivare.
+            Senza il cloud nessun dato dell&apos;ente viene inviato in rete: niente account, niente
+            telemetria. L&apos;unico collegamento è il controllo degli aggiornamenti su GitHub, che puoi
+            disattivare. Il cloud è facoltativo: se lo attivi, i dati partono cifrati da questo PC.
           </p>
+          <Button variant="link" className="text-sm" onClick={() => void apriInformativaPrivacy()}>
+            Informativa privacy
+          </Button>
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Landmark className="size-4" /> Pensato per APS, ODV ed enti del Terzo settore italiani.

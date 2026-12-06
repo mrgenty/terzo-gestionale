@@ -11,6 +11,7 @@ import {
   type EnteRemoto,
   type StatoCloud,
 } from '@/app/cloud';
+import { apriInformativaPrivacy } from '@/app/informativa';
 import { piattaforma, type VoceEnte } from '@/platform';
 import { Button } from '@/ui/button';
 import { Campo, Checkbox, Input } from '@/ui/form';
@@ -160,7 +161,15 @@ export function AccessoCloud({ stato, onFatto }: { stato: StatoCloud | null; onF
         >
           <p className="text-sm text-muted-foreground">
             Il cloud è in beta gratuita e si entra con un invito. Tutto viene cifrato su questo PC prima di
-            partire: chi gestisce il servizio non può leggere né i dati né i nomi degli enti.
+            partire: chi gestisce il servizio non può leggere né i dati né i nomi degli enti.{' '}
+            <Button
+              type="button"
+              variant="link"
+              className="text-sm"
+              onClick={() => void apriInformativaPrivacy()}
+            >
+              Informativa privacy
+            </Button>
           </p>
           <Campo etichetta="Codice di invito">
             <Input

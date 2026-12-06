@@ -127,6 +127,7 @@ export const cloud = {
   scollega: (idLocale: string) => chiama<void>('cloud_scollega', { idLocale }),
   eliminaEnte: (idLocale: string, password: string) =>
     chiama<void>('cloud_elimina_ente', { idLocale, password }),
+  eliminaAccount: (password: string) => chiama<void>('cloud_elimina_account', { password }),
   segna: (idLocale: string, cambi: { versione?: number; modificato?: boolean }) =>
     chiama<void>('cloud_segna', {
       idLocale,

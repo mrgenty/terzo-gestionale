@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: EUPL-1.2
 import type { Ente } from './ente';
 
+/**
+ * Oggetto Durable dell'ente. In produzione `GIURISDIZIONE_ENTI` è `eu`: lo stato dell'ente (versioni,
+ * presa in carico) resta in data center dell'Unione europea, come i pacchetti in R2. Vuota solo in
+ * locale e nei test, perché workerd non implementa le giurisdizioni.
+ */
+export function oggettoEnte(env: Env, ente: string) {
+  const g = env.GIURISDIZIONE_ENTI;
+  return (g ? env.ENTE.jurisdiction(g as DurableObjectJurisdiction) : env.ENTE).getByName(ente);
+}
+
 export interface Env {
   DB: D1Database;
   ENTE: DurableObjectNamespace<Ente>;
@@ -8,6 +18,8 @@ export interface Env {
   /** Limite delle richieste di accesso, registrazione e recupero (facoltativo). */
   LIMITE_ACCESSI?: RateLimit;
 
+  /** Giurisdizione degli oggetti Durable degli enti (`eu` in produzione, vuota in locale). */
+  GIURISDIZIONE_ENTI?: string;
   /** `worker` (trasferimenti firmati serviti dal Worker) oppure `diretto` (URL firmati S3 di R2). */
   TRASFERIMENTO: string;
   /** Spazio per ente, in byte, contando tutte le versioni conservate. */

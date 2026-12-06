@@ -5,11 +5,11 @@
  */
 import * as account from './account';
 import * as enti from './enti';
-import { limiti, type Env } from './env';
+import { limiti, oggettoEnte, type Env } from './env';
 import { enteDellaChiave, verificaTrasferimento } from './trasferimenti';
 import { ErroreApi, json, rispostaErrore } from './util';
 
-export { Ente } from './ente';
+export { EnteUe } from './ente';
 
 const VERSIONE_PROTOCOLLO = 1;
 
@@ -111,7 +111,7 @@ async function caricaPacchetto(req: Request, env: Env, _p: string[], url: URL): 
       'La dimensione del pacchetto non corrisponde a quella dichiarata.',
     );
   // dopo l'annullamento o la scadenza l'indirizzo non vale più
-  if (!(await env.ENTE.getByName(enteDellaChiave(r.chiave)).caricamentoAtteso(r.chiave, r.dimensione!)))
+  if (!(await oggettoEnte(env, enteDellaChiave(r.chiave)).caricamentoAtteso(r.chiave, r.dimensione!)))
     throw new ErroreApi(409, 'caricamento_sconosciuto', 'Caricamento non preparato, annullato o scaduto.');
   // scrittura solo-creazione e atomica: un secondo caricamento con lo stesso indirizzo (anche in
   // contemporanea, o dopo la conferma) non può sostituire il pacchetto già scritto

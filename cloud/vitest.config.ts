@@ -9,6 +9,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           SEGRETO_SERVER: 'segreto-di-prova-lungo-almeno-trentadue-caratteri',
+          GIURISDIZIONE_ENTI: '',
           QUOTA_BYTE: '1000',
           MAX_VERSIONI: '3',
           TEST_MIGRAZIONI: await readD1Migrations('./migrations'),

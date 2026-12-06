@@ -20,8 +20,8 @@ server.
 | Componente | Contenuto |
 | --- | --- |
 | Worker (`src/index.ts`) | API HTTP senza stato, `api.terzogestionale.app` |
-| D1 (`migrations/`) | account, inviti, dispositivi, sessioni, enti e chiavi degli enti protette |
-| Durable Object `Ente` (`src/ente.ts`) | uno per ente: presa in carico, epoca, versione corrente, elenco versioni, caricamenti in attesa, spazio usato |
+| D1 (`migrations/`, giurisdizione UE) | account, inviti, dispositivi, sessioni, enti e chiavi degli enti protette |
+| Durable Object `EnteUe` (`src/ente.ts`, giurisdizione UE) | uno per ente: presa in carico, epoca, versione corrente, elenco versioni, caricamenti in attesa, spazio usato |
 | R2 (giurisdizione UE) | un oggetto per versione: `enti/<ente>/db/<versione>-<caricamento>.bin` |
 
 Il Durable Object esegue le richieste di un ente una alla volta. Per questo la presa in carico non può finire a
@@ -185,7 +185,7 @@ Richiede un account Cloudflare e `npx wrangler login`. I nomi sono quelli di `wr
 ```sh
 cd cloud
 npm ci
-npx wrangler d1 create terzo-gestionale-cloud            # copia database_id in wrangler.jsonc
+npx wrangler d1 create terzo-gestionale-cloud-eu --jurisdiction eu   # copia database_id in wrangler.jsonc
 npx wrangler r2 bucket create terzo-gestionale-enti --jurisdiction eu
 npx wrangler d1 migrations apply DB --remote
 npx wrangler secret put SEGRETO_SERVER                   # almeno 32 caratteri casuali

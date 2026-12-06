@@ -2,6 +2,7 @@
 /** Presa in carico, conflitti, quota e trasferimenti. */
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { oggettoEnte } from '../src/env';
 import { describe, expect, it } from 'vitest';
 import {
   altroDispositivo,
@@ -25,7 +26,7 @@ const acquisisci = (u: Utente, ente: string) => api('POST', `/v1/enti/${ente}/ac
 
 /** Porta nel passato la scadenza della presa in carico (15 minuti senza segnali). */
 async function faiScadere(ente: string) {
-  await runInDurableObject(env.ENTE.getByName(ente), (_o, stato) => {
+  await runInDurableObject(oggettoEnte(env, ente), (_o, stato) => {
     stato.storage.sql.exec('UPDATE stato SET scade = ? WHERE id = 1', Date.now() - 1);
   });
 }
@@ -293,7 +294,7 @@ describe('versioni: scrittura condizionale', () => {
     );
     await trasferisci(p.dati.trasferimento, pacchetto(10));
     expect((await env.ARCHIVIO.list({ prefix: `enti/${ente}/` })).objects).toHaveLength(1);
-    const o = env.ENTE.getByName(ente);
+    const o = oggettoEnte(env, ente);
     await runInDurableObject(o, (_x, stato) => {
       stato.storage.sql.exec('UPDATE caricamenti SET scade = ?', Date.now() - 1);
     });
@@ -311,7 +312,7 @@ describe('versioni: scrittura condizionale', () => {
 
 describe('pulizia di R2', () => {
   const righeDaEliminare = (ente: string) =>
-    runInDurableObject(env.ENTE.getByName(ente), (_o, stato) =>
+    runInDurableObject(oggettoEnte(env, ente), (_o, stato) =>
       stato.storage.sql
         .exec<{ chiave: string; fino: number }>('SELECT chiave, fino FROM da_eliminare')
         .toArray(),
@@ -333,7 +334,7 @@ describe('pulizia di R2', () => {
     expect((await righeDaEliminare(ente)).map((r) => r.chiave)).toEqual([chiaveA]);
     // PUT tardivo con l'indirizzo firmato di A (come farebbe un URL S3 diretto)
     await env.ARCHIVIO.put(chiaveA, pacchetto(10));
-    const o = env.ENTE.getByName(ente);
+    const o = oggettoEnte(env, ente);
     await runInDurableObject(o, (_x, stato) => {
       stato.storage.sql.exec('UPDATE da_eliminare SET fino = ?', Date.now() - 1);
     });
@@ -358,7 +359,7 @@ describe('pulizia di R2', () => {
       200,
     );
     await env.ARCHIVIO.put(chiave, pacchetto(10));
-    const o = env.ENTE.getByName(ente);
+    const o = oggettoEnte(env, ente);
     // l'ente non esiste più per l'API
     expect((await o.stato()).ok).toBe(false);
     await runInDurableObject(o, (_x, stato) => {
@@ -383,7 +384,7 @@ describe('pulizia di R2', () => {
     // PUT lento completato dopo la scadenza del suo promemoria: nessuna traccia rimasta
     const orfano = `enti/${ente}/db/1-${crypto.randomUUID()}.bin`;
     await env.ARCHIVIO.put(orfano, pacchetto(10));
-    const o = env.ENTE.getByName(ente);
+    const o = oggettoEnte(env, ente);
     await runInDurableObject(o, (_x, stato) => {
       stato.storage.sql.exec('UPDATE stato SET riconciliata = ?', Date.now() - 25 * 3600_000);
     });
@@ -400,7 +401,7 @@ describe('pulizia di R2', () => {
   it('dopo l’eliminazione dell’ente il prefisso si svuota ancora per giorni, poi lo stato sparisce', async () => {
     const { a, ente } = await dueDispositivi();
     await acquisisci(a, ente);
-    const o = env.ENTE.getByName(ente);
+    const o = oggettoEnte(env, ente);
     await o.elimina();
     // prima pulizia: PUT tardivo rimosso, il promemoria resta
     await env.ARCHIVIO.put(`enti/${ente}/db/1-${crypto.randomUUID()}.bin`, pacchetto(10));
@@ -416,7 +417,7 @@ describe('pulizia di R2', () => {
   it('un’eliminazione ripetuta conserva il promemoria e l’allarme della pulizia finale', async () => {
     const { a, ente } = await dueDispositivi();
     await acquisisci(a, ente);
-    const o = env.ENTE.getByName(ente);
+    const o = oggettoEnte(env, ente);
     expect((await o.elimina()).ok).toBe(true);
     // seconda eliminazione (ripetuta o contemporanea): lo stato vivo non c'è più
     expect(await o.elimina()).toMatchObject({ ok: true, oggetti: 0 });

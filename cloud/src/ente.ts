@@ -558,6 +558,6 @@ export class Ente extends DurableObject<Env> {
 
 /**
  * Classe registrata nel Worker. Sostituisce `Ente`, i cui oggetti non avevano la giurisdizione UE
- * (migrazione v2 in wrangler.jsonc): il codice è lo stesso.
+ * (migrazioni v2 e v3 in wrangler.jsonc): il codice è lo stesso.
  */
 export class EnteUe extends Ente {}

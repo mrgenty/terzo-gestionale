@@ -136,8 +136,9 @@ function componiTesto(r) {
     'NOTE',
     r.note || '(nessuna)',
     '',
-    'Chi ha inviato la richiesta ha accettato l\'informativa privacy del sito. Rispondi a questa email per',
-    'scrivere direttamente al referente.',
+    'Chi ha inviato la richiesta ha dichiarato di aver preso visione dell\'informativa privacy',
+    '(https://terzogestionale.app/privacy#modulo) e chiede di essere ricontattato sulla beta del cloud.',
+    'Rispondi a questa email per scrivere direttamente al referente.',
   ];
   return righe.join('\n');
 }

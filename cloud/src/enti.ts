@@ -2,7 +2,7 @@
 /** Enti nel cloud: attivazione, presa in carico, versioni. */
 import { etichettaDispositivo, type Sessione } from './account';
 import type { Esito } from './ente';
-import { limiti, type Env } from './env';
+import { limiti, oggettoEnte, type Env } from './env';
 import { firmaTrasferimento, VALIDITA_URL_MS } from './trasferimenti';
 import {
   base64,
@@ -27,7 +27,7 @@ function esito<T>(e: Esito<T>): T {
   return resto as T;
 }
 
-const stub = (env: Env, ente: string) => env.ENTE.getByName(ente);
+const stub = oggettoEnte;
 
 /** Controlla che l'ente esista e appartenga all'account della sessione. */
 async function proprio(env: Env, s: Sessione, ente: string) {

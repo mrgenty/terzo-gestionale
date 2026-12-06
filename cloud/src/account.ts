@@ -5,7 +5,7 @@
  * La password non arriva mai al server: il programma ne ricava con Argon2id una *chiave di accesso*
  * (inviata qui, conservata come SHA-256) e una *chiave principale* (che resta sul PC).
  */
-import type { Env } from './env';
+import { oggettoEnte, type Env } from './env';
 import {
   base64,
   casuale,
@@ -230,7 +230,7 @@ export async function eliminaAccount(req: Request, env: Env, s: Sessione): Promi
   const { results } = await env.DB.prepare('SELECT id FROM enti WHERE account_id = ?')
     .bind(s.account)
     .all<{ id: string }>();
-  for (const e of results) await env.ENTE.getByName(e.id).elimina();
+  for (const e of results) await oggettoEnte(env, e.id).elimina();
   await env.DB.prepare('DELETE FROM account WHERE id = ?').bind(s.account).run();
   return json({ ok: true, enti: results.length });
 }

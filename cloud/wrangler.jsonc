@@ -13,18 +13,23 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "terzo-gestionale-cloud",
-      "database_id": "4d728ecf-55b5-494c-9f76-b36a54bebdf7",
+      "database_name": "terzo-gestionale-cloud-eu",
+      "database_id": "a939a52a-57d7-421b-a34d-29394845b4a2",
       "migrations_dir": "migrations"
     }
   ],
   "r2_buckets": [{ "binding": "ARCHIVIO", "bucket_name": "terzo-gestionale-enti", "jurisdiction": "eu" }],
-  "durable_objects": { "bindings": [{ "name": "ENTE", "class_name": "Ente" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ente"] }],
+  "durable_objects": { "bindings": [{ "name": "ENTE", "class_name": "EnteUe" }] },
+  // v2: gli oggetti degli enti passano alla giurisdizione UE (nuova classe, i vecchi vengono eliminati)
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Ente"] },
+    { "tag": "v2", "deleted_classes": ["Ente"], "new_sqlite_classes": ["EnteUe"] }
+  ],
   "ratelimits": [{ "name": "LIMITE_ACCESSI", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
 
   "vars": {
     "ORIGINE_PUBBLICA": "https://api.terzogestionale.app",
+    "GIURISDIZIONE_ENTI": "eu",
     "TRASFERIMENTO": "worker",
     "QUOTA_BYTE": "524288000",
     "MAX_VERSIONI": "10",

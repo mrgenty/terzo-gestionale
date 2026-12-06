@@ -370,6 +370,6 @@ describe('enti e versioni', () => {
 
 describe('modulo principale', () => {
   it('esporta solo il gestore e il Durable Object (workerd rifiuta altri export)', async () => {
-    expect(Object.keys(await import('../src/index')).sort()).toEqual(['Ente', 'default']);
+    expect(Object.keys(await import('../src/index')).sort()).toEqual(['EnteUe', 'default']);
   });
 });

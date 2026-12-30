@@ -5,14 +5,24 @@ Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le 
 
 ## [Non rilasciato]
 
+## [0.5.0] – 2026-12-30 (beta)
+
+Aggiorna lo schema del database: dopo l'aggiornamento gli archivi non si aprono più con le versioni precedenti.
+Prima di aggiornarli il programma ne salva una copia.
+
 ### Aggiunto
 
+- **Rimborsi e storni**: un movimento può ridurre una categoria del tipo opposto. Per esempio la somma restituita da
+  un fornitore diminuisce la spesa a cui si riferisce, invece di aumentare le entrate. Vale per rendiconto, eventi,
+  raccolte fondi e grafici; in prima nota c'è il filtro «Storni».
 - **Elimina account** in Impostazioni › Cloud: cancella dal cloud l'account, tutti i suoi enti con ogni versione e
   i dispositivi collegati. Le copie sui PC restano e diventano solo locali.
 - Link all'informativa privacy nella registrazione al cloud e in Impostazioni › Informazioni.
 
 ### Modificato
 
+- Nei rendiconti Mod. D e Mod. E le colonne riportano l'anno dell'esercizio (per esempio «Es. 2026» e «Es. 2025») al
+  posto di «Es.t» e «Es.t-1», nell'anteprima, nel PDF e in Excel.
 - Impostazioni › Informazioni descrive il cloud facoltativo accanto al funzionamento senza rete.
 
 ## [0.4.0] – 2026-12-05 (beta)

@@ -8,9 +8,11 @@ import {
   type ContestoAttribuzione,
 } from '@/domain/attribuzioni';
 import type { DataISO } from '@/domain/date';
+import { latoMovimento } from '@/domain/storni';
 import type { Movimento, TipoMovimento } from '@/domain/types';
 import type { Db, Istruzione } from '../db';
 import {
+  conBooleani,
   ErroreUtente,
   istantanea,
   istruzioniRipristino,
@@ -72,7 +74,7 @@ export async function elencoMovimenti(db: Db, f: FiltroMovimenti = {}): Promise<
     where.push(`m.id IN (${f.ids.map(() => '?').join(',') || 'NULL'})`);
     params.push(...f.ids);
   }
-  return db.select<MovimentoEsteso>(
+  const r = await db.select<Record<string, unknown>>(
     `SELECT m.*, c.nome AS categoriaNome, c.icona AS categoriaIcona, c.voceD AS voceD,
             co.nome AS contoNome, cd.nome AS contoDestinazioneNome
        FROM movimenti m
@@ -83,10 +85,11 @@ export async function elencoMovimenti(db: Db, f: FiltroMovimenti = {}): Promise<
       ORDER BY m.data DESC, m.id DESC`,
     params,
   );
+  return r.map((x) => conBooleani<MovimentoEsteso>(x, ['storno']));
 }
 
-export type NuovoMovimento = Omit<Movimento, 'id' | 'esercizioId' | 'origine' | 'origineId'> &
-  Partial<Pick<Movimento, 'origine' | 'origineId'>>;
+export type NuovoMovimento = Omit<Movimento, 'id' | 'esercizioId' | 'origine' | 'origineId' | 'storno'> &
+  Partial<Pick<Movimento, 'origine' | 'origineId' | 'storno'>>;
 
 async function valida(db: Db, m: NuovoMovimento) {
   if (!Number.isSafeInteger(m.importo) || m.importo <= 0)
@@ -99,9 +102,11 @@ async function valida(db: Db, m: NuovoMovimento) {
   } else if (m.categoriaId != null) {
     const c = await db.select<{ tipo: string }>('SELECT tipo FROM categorie WHERE id = ?', [m.categoriaId]);
     if (!c.length) throw new ErroreUtente('Categoria inesistente.');
-    if (c[0].tipo !== m.tipo)
+    if (c[0].tipo !== latoMovimento(m))
       throw new ErroreUtente(
-        `La categoria scelta è per le ${c[0].tipo === 'entrata' ? 'entrate' : 'uscite'}.`,
+        m.storno
+          ? `Uno storno riduce una categoria di ${latoMovimento(m)}: quella scelta è per le ${c[0].tipo === 'entrata' ? 'entrate' : 'uscite'}.`
+          : `La categoria scelta è per le ${c[0].tipo === 'entrata' ? 'entrate' : 'uscite'}.`,
       );
   }
   return esercizioModificabile(db, m.data);
@@ -128,6 +133,7 @@ export async function istruzioneMovimento(
       descrizione: m.descrizione.trim(),
       controparte: m.controparte?.trim() || null,
       categoriaId: m.tipo === 'giroconto' ? null : m.categoriaId,
+      storno: m.tipo !== 'giroconto' && !!m.storno,
       allegato: m.allegato,
       origine: m.origine ?? 'manuale',
       origineId: m.origineId ?? null,
@@ -155,7 +161,8 @@ export async function aggiornaMovimento(db: Db, id: number, patch: Partial<Nuovo
     collegato &&
     ((patch.importo !== undefined && patch.importo !== attuale.importo) ||
       (patch.data !== undefined && patch.data !== attuale.data) ||
-      (patch.tipo !== undefined && patch.tipo !== attuale.tipo))
+      (patch.tipo !== undefined && patch.tipo !== attuale.tipo) ||
+      (patch.storno !== undefined && patch.storno !== attuale.storno))
   ) {
     throw new ErroreUtente(
       `Questo movimento è collegato a ${attuale.origine === 'quota' ? 'un pagamento di quota' : 'una donazione'}: modifica importo e data da lì.`,
@@ -166,7 +173,7 @@ export async function aggiornaMovimento(db: Db, id: number, patch: Partial<Nuovo
   await verificaAttribuzioni(db, id, nuovo);
   await db.execute(
     `UPDATE movimenti SET esercizioId = ?, data = ?, tipo = ?, contoId = ?, contoDestinazioneId = ?, importo = ?, descrizione = ?,
-            controparte = ?, categoriaId = ?, allegato = ? WHERE id = ?`,
+            controparte = ?, categoriaId = ?, storno = ?, allegato = ? WHERE id = ?`,
     [
       es.id,
       nuovo.data,
@@ -177,6 +184,7 @@ export async function aggiornaMovimento(db: Db, id: number, patch: Partial<Nuovo
       nuovo.descrizione.trim(),
       nuovo.controparte?.trim() || null,
       nuovo.tipo === 'giroconto' ? null : nuovo.categoriaId,
+      nuovo.tipo !== 'giroconto' && !!nuovo.storno,
       nuovo.allegato,
       id,
     ],
@@ -223,7 +231,7 @@ export async function ripristina(db: Db, ist: Istantanea[], extra: Istruzione[] 
 /** Storico recente per il suggerimento di categoria (dal più vecchio al più recente). */
 export async function storicoDescrizioni(db: Db, limite = 500) {
   const r = await db.select<{ descrizione: string; tipo: TipoMovimento; categoriaId: number | null }>(
-    'SELECT descrizione, tipo, categoriaId FROM movimenti WHERE categoriaId IS NOT NULL ORDER BY data DESC, id DESC LIMIT ?',
+    'SELECT descrizione, tipo, categoriaId FROM movimenti WHERE categoriaId IS NOT NULL AND storno = 0 ORDER BY data DESC, id DESC LIMIT ?',
     [limite],
   );
   return r.reverse();
@@ -265,7 +273,14 @@ async function verificaAttribuzioni(db: Db, id: number, nuovo: NuovoMovimento) {
       : ((
           await db.select<{ voceD: string }>('SELECT voceD FROM categorie WHERE id = ?', [nuovo.categoriaId])
         )[0]?.voceD ?? null);
-  const mov = { id, data: nuovo.data, tipo: nuovo.tipo, importo: nuovo.importo, voceD };
+  const mov = {
+    id,
+    data: nuovo.data,
+    tipo: nuovo.tipo,
+    storno: !!nuovo.storno,
+    importo: nuovo.importo,
+    voceD,
+  };
   for (const i of imp) {
     const ctx: ContestoAttribuzione =
       i.ambito === 'evento'

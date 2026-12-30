@@ -97,11 +97,11 @@ export interface AnalisiRendiconto {
   incoerenti: { tipoCategoria: number[]; fuoriEsercizio: number[] };
 }
 
-/** Movimenti incoerenti: categoria di tipo opposto, o data fuori dall'esercizio a cui sono assegnati. */
+/** Movimenti incoerenti: categoria di tipo opposto senza essere storni, o data fuori dall'esercizio a cui sono assegnati. */
 export async function movimentiIncoerenti(db: Db, esercizioId: number) {
   const tipoCategoria = await db.select<{ id: number }>(
     `SELECT m.id FROM movimenti m JOIN categorie c ON c.id = m.categoriaId
-      WHERE m.esercizioId = ? AND m.tipo <> 'giroconto' AND c.tipo <> m.tipo`,
+      WHERE m.esercizioId = ? AND m.tipo <> 'giroconto' AND (c.tipo <> m.tipo) <> m.storno`,
     [esercizioId],
   );
   const fuoriEsercizio = await db.select<{ id: number }>(
@@ -268,12 +268,12 @@ export async function chiudiEsercizio(
   return { nuovoEsercizioId: successivo.id, piano };
 }
 
-/** Entrate e uscite per mese (per il grafico della home). */
+/** Entrate e uscite per mese (per il grafico della home). Gli storni riducono il lato a cui si riferiscono. */
 export async function andamentoMensile(db: Db, esercizioId: number) {
   return db.select<{ mese: string; entrate: number; uscite: number }>(
     `SELECT substr(data, 1, 7) AS mese,
-            SUM(CASE WHEN tipo = 'entrata' THEN importo ELSE 0 END) AS entrate,
-            SUM(CASE WHEN tipo = 'uscita' THEN importo ELSE 0 END) AS uscite
+            SUM(CASE WHEN tipo = 'entrata' AND storno = 0 THEN importo WHEN tipo = 'uscita' AND storno = 1 THEN -importo ELSE 0 END) AS entrate,
+            SUM(CASE WHEN tipo = 'uscita' AND storno = 0 THEN importo WHEN tipo = 'entrata' AND storno = 1 THEN -importo ELSE 0 END) AS uscite
        FROM movimenti WHERE esercizioId = ? GROUP BY mese ORDER BY mese`,
     [esercizioId],
   );

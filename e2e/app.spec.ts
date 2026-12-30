@@ -30,6 +30,25 @@ test('registrare una spesa dalla home in pochi passi', async ({ page }) => {
   await expect(page.getByTestId('tabella-movimenti').getByText('Bolletta Enel ottobre')).toBeVisible();
 });
 
+test('un rimborso riduce la categoria di spesa a cui si riferisce', async ({ page }) => {
+  await apriDemo(page);
+  await page
+    .getByRole('button', { name: /^Entrata/ })
+    .first()
+    .click();
+  await page.keyboard.type('12,30');
+  await page.getByPlaceholder(/Offerte festa/).fill('Rimborso bolletta pagata due volte');
+  await page.getByRole('switch', { name: /rimborso o uno storno/ }).click();
+  const categoria = page.getByRole('button', { name: 'Categoria di uscita da ridurre' });
+  await expect(categoria).toContainText('Utenze (luce, gas, acqua, telefono)');
+  await page.getByRole('button', { name: 'Salva' }).click();
+  await expect(page.getByText(/Entrata di 12,30\s€ registrata/)).toBeVisible();
+  await page.goto('/#/prima-nota?filtro=storni');
+  const tabella = page.getByTestId('tabella-movimenti');
+  await expect(tabella.getByText('Rimborso bolletta pagata due volte')).toBeVisible();
+  await expect(tabella.getByText('· storno')).toHaveCount(1);
+});
+
 test('rendiconti Modello D ed E in PDF ed Excel', async ({ page }) => {
   fs.mkdirSync(ESEMPI, { recursive: true });
   await apriDemo(page);
@@ -52,6 +71,7 @@ test('rendiconti Modello D ed E in PDF ed Excel', async ({ page }) => {
     const bottone = scheda.getByRole('button', { name: /Usa questo|Selezionato/ });
     if ((await bottone.textContent())?.includes('Usa questo')) await bottone.click();
     await expect(page.getByTestId('anteprima-rendiconto')).toContainText(`MOD. ${modello}`);
+    await expect(page.getByTestId('anteprima-rendiconto')).toContainText('Es. 2025');
     const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByTestId('esporta-pdf').click()]);
     await pdf.saveAs(path.join(ESEMPI, `Modello-${modello}-2026-Associazione-Demo-APS.pdf`));
     const [xlsx] = await Promise.all([

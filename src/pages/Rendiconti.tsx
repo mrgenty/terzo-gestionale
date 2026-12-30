@@ -33,10 +33,16 @@ import {
   testoAnnotazioneAttivitaDiverse,
   verificaAttivitaDiverse,
 } from '@/domain/attivitaDiverse';
-import { documentoModelloD, documentoModelloE, type Riga } from '@/domain/rendiconto/documento';
+import {
+  colonneEsercizi,
+  documentoModelloD,
+  documentoModelloE,
+  type Riga,
+} from '@/domain/rendiconto/documento';
 import { ETICHETTE_E } from '@/domain/config/modelloE';
 import { FONTI } from '@/domain/config/normativa';
 import { scadenzaDepositoRunts, valoreCampoTotaleEntrate } from '@/domain/scadenze';
+import { effettoSullaVoce, latoMovimento } from '@/domain/storni';
 import { formatData } from '@/domain/date';
 import { formatEuro, parseEuro } from '@/domain/money';
 import type { Esercizio } from '@/domain/types';
@@ -96,10 +102,11 @@ export function Rendiconti() {
   if (!dati) return <SkeletonPagina />;
   const { analisi, testi } = dati;
   const modello = esercizio.modello ?? (analisi.ammissibilita.consigliato === 'D' ? 'D' : 'E');
+  const colonne = colonneEsercizi(esercizio, analisi.precedente?.esercizio ?? null);
   const doc = {
     ...(modello === 'D'
-      ? documentoModelloD(analisi.corrente.colonna, analisi.precedente?.colonna ?? null)
-      : documentoModelloE(analisi.corrente.colonna, analisi.precedente?.colonna ?? null)),
+      ? documentoModelloD(analisi.corrente.colonna, analisi.precedente?.colonna ?? null, colonne)
+      : documentoModelloE(analisi.corrente.colonna, analisi.precedente?.colonna ?? null, colonne)),
     stato: analisi.stato,
   };
   const avviso = avvisoScelta(analisi.ammissibilita, modello);
@@ -621,8 +628,8 @@ function NoteInCalce({
     for (const m of occ) {
       const chiave = m.descrizione.split(':')[0].trim();
       const g = gruppi.get(chiave) ?? { entrate: 0, uscite: 0 };
-      if (m.tipo === 'entrata') g.entrate += m.importo;
-      else g.uscite += m.importo;
+      if (latoMovimento(m) === 'entrata') g.entrate += effettoSullaVoce(m);
+      else g.uscite += effettoSullaVoce(m);
       gruppi.set(chiave, g);
     }
     const righe = [...gruppi].map(
@@ -718,15 +725,12 @@ function DettaglioVoce({
         : [],
     [voce?.etichetta, esercizioId],
   );
-  const totale = (dati ?? []).reduce(
-    (t, m: MovimentoEsteso) => t + (m.tipo === 'entrata' ? m.importo : -m.importo),
-    0,
-  );
+  const totale = (dati ?? []).reduce((t, m: MovimentoEsteso) => t + effettoSullaVoce(m), 0);
   return (
     <Dialog open={!!voce} onOpenChange={(v) => !v && onChiudi()}>
       <DialogContent
         titolo={voce?.etichetta ?? ''}
-        descrizione={`${dati?.length ?? 0} movimenti · totale ${formatEuro(Math.abs(totale))}`}
+        descrizione={`${dati?.length ?? 0} movimenti · totale ${formatEuro(totale)}`}
         larghezza="max-w-2xl"
       >
         {dati && dati.length === 0 && (
@@ -747,10 +751,11 @@ function DettaglioVoce({
                   <span className="block truncate">{m.descrizione}</span>
                   <span className="block text-sm text-muted-foreground">
                     {formatData(m.data)} · {m.categoriaNome}
+                    {m.storno && ' · storno'}
                   </span>
                 </span>
                 <span className={cn('font-medium tabular', m.tipo === 'entrata' && 'text-entrata')}>
-                  {formatEuro(m.importo)}
+                  {formatEuro(effettoSullaVoce(m))}
                 </span>
               </button>
             </li>

@@ -2,6 +2,7 @@
 /** Eventi e manifestazioni: stato organizzativo, attività, risultato economico dalle attribuzioni. */
 import type { DataISO } from './date';
 import type { Centesimi } from './money';
+import { effettoSullaVoce, latoMovimento } from './storni';
 
 export type StatoEvento = 'idea' | 'in_preparazione' | 'confermato' | 'concluso' | 'annullato';
 
@@ -41,13 +42,14 @@ export interface RisultatoEvento {
 }
 
 export function risultatoEvento(
-  righe: readonly { tipo: 'entrata' | 'uscita' | 'giroconto'; importo: Centesimi }[],
+  righe: readonly { tipo: 'entrata' | 'uscita' | 'giroconto'; importo: Centesimi; storno?: boolean }[],
 ): RisultatoEvento {
   let entrate = 0;
   let uscite = 0;
   for (const r of righe) {
-    if (r.tipo === 'entrata') entrate += r.importo;
-    else if (r.tipo === 'uscita') uscite += r.importo;
+    const lato = latoMovimento(r);
+    if (lato === 'entrata') entrate += effettoSullaVoce(r);
+    else if (lato === 'uscita') uscite += effettoSullaVoce(r);
   }
   return { entrate, uscite, risultato: entrate - uscite };
 }

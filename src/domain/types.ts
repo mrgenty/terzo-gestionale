@@ -123,6 +123,8 @@ export interface Movimento {
   descrizione: string;
   controparte: string | null;
   categoriaId: number | null;
+  /** Rimborso o storno: riduce una categoria del tipo opposto (vedi domain/storni.ts). */
+  storno: boolean;
   allegato: string | null;
   origine: 'manuale' | 'quota' | 'donazione' | 'import' | 'demo';
   origineId: number | null;

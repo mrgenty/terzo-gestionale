@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { CircleAlert } from 'lucide-react';
 import type { Categoria } from '@/domain/types';
 import { aggiornaMovimento, type MovimentoEsteso } from '@/data/repo/movimenti';
+import { latoMovimento } from '@/domain/storni';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/overlay';
 import { IconaCategoria } from '@/ui/icona';
 import { Badge } from '@/ui/misc';
@@ -23,14 +24,17 @@ export function SceltaCategoriaInline({
   const { db } = useApp();
   const [aperta, setAperta] = React.useState(false);
   const etichetta = m.categoriaNome ? (
-    <span className="text-sm">{m.categoriaNome}</span>
+    <span className="text-sm">
+      {m.categoriaNome}
+      {m.storno && <span className="text-muted-foreground"> · storno</span>}
+    </span>
   ) : (
     <Badge tono="avviso">
       <CircleAlert /> Da categorizzare
     </Badge>
   );
-  if (disabilitata || m.tipo === 'giroconto') return etichetta;
-  const tipo = m.tipo;
+  const tipo = latoMovimento(m);
+  if (disabilitata || tipo === 'giroconto') return etichetta;
   return (
     <Popover open={aperta} onOpenChange={setAperta}>
       <PopoverTrigger asChild>

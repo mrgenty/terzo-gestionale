@@ -12,6 +12,7 @@ import {
   VOCI_PROVENTI_RACCOLTA,
 } from './config/raccolteFondi';
 import { TERMINI_5X1000, VOCI_5X1000_SPESA } from './config/cinquePerMille';
+import { latoMovimento } from './storni';
 import type { TipoMovimento } from './types';
 
 export type Ambito = 'evento' | 'raccolta' | 'cinquepermille';
@@ -38,6 +39,7 @@ export interface MovimentoPerAttribuzione {
   id: number;
   data: DataISO;
   tipo: TipoMovimento;
+  storno?: boolean;
   importo: Centesimi;
   voceD: string | null;
 }
@@ -92,19 +94,20 @@ export function validaImputazione(
         `La categoria del movimento è una raccolta ${ctx.tipoRaccolta === 'occasionale' ? 'abituale (C.1)' : 'occasionale (C.2)'}, ma «${ctx.nome}» è una raccolta ${ctx.tipoRaccolta}: controlla la classificazione.`,
       );
     }
+    const lato = latoMovimento(movimento);
     const voci: readonly string[] =
-      movimento.tipo === 'entrata'
+      lato === 'entrata'
         ? VOCI_PROVENTI_RACCOLTA.filter((v) => v.codice !== 'nonMonetarie').map((v) => v.codice)
         : VOCI_ONERI_RACCOLTA.map((v) => v.codice);
     if (!nuova.voce || !voci.includes(nuova.voce)) {
       errori.push(
-        `Scegli la voce del rendiconto della raccolta (${movimento.tipo === 'entrata' ? 'proventi' : 'oneri'}).`,
+        `Scegli la voce del rendiconto della raccolta (${lato === 'entrata' ? 'proventi' : 'oneri'}).`,
       );
     }
   }
 
   if (ctx.ambito === 'cinquepermille') {
-    if (movimento.tipo !== 'uscita') {
+    if (movimento.tipo !== 'uscita' || movimento.storno) {
       errori.push(
         "Al 5 per mille si attribuiscono le spese (uscite). L'incasso si collega nella scheda dell'annualità.",
       );

@@ -97,7 +97,8 @@ export function PrimaNota() {
       titolo: 'Categoria',
       avvolgi: true,
       larghezza: '13rem',
-      valore: (m) => (m.tipo === 'giroconto' ? 'Giroconto' : (m.categoriaNome ?? '')),
+      valore: (m) =>
+        m.tipo === 'giroconto' ? 'Giroconto' : `${m.categoriaNome ?? ''}${m.storno ? ' (storno)' : ''}`,
       cella: (m) =>
         m.tipo === 'giroconto' ? (
           <span className="text-sm text-muted-foreground">Giroconto → {m.contoDestinazioneNome}</span>
@@ -244,6 +245,7 @@ export function PrimaNota() {
             etichetta: 'Senza categoria',
             test: (m) => m.tipo !== 'giroconto' && m.categoriaId == null,
           },
+          { id: 'storni', etichetta: 'Storni', test: (m) => m.storno },
           { id: 'allegati', etichetta: 'Con allegato', test: (m) => !!m.allegato },
         ]}
         vuoto={vuoto}

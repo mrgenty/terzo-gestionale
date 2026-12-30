@@ -6,6 +6,7 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Lock, Paperclip, Trash2, X
 import type { TipoMovimento } from '@/domain/types';
 import { oggiISO, compresaTra, formatData } from '@/domain/date';
 import { formatEuro } from '@/domain/money';
+import { latoMovimento } from '@/domain/storni';
 import { suggerisciCategoria } from '@/domain/suggerimento';
 import { elencoCategorie, elencoConti } from '@/data/repo/ente';
 import {
@@ -23,7 +24,7 @@ import { DocumentiCollegati } from '../componenti/DocumentiCollegati';
 import { AttribuzioniMovimento } from '../componenti/Attribuzioni';
 import { SheetContent } from '@/ui/overlay';
 import { Button } from '@/ui/button';
-import { Campo, DataInput, ImportoInput, Input, Select } from '@/ui/form';
+import { Campo, DataInput, ImportoInput, Input, Interruttore, Select } from '@/ui/form';
 import { Avviso, Kbd, Termine } from '@/ui/misc';
 import { cn } from '@/ui/cn';
 import { esegui, messaggioErrore, notificaConAnnulla, useApp, useDati } from '../stato';
@@ -88,6 +89,7 @@ export function PannelloMovimento({
   const [descrizione, setDescrizione] = React.useState('');
   const [categoriaId, setCategoriaId] = React.useState<number | null>(preset?.categoriaId ?? null);
   const [sceltaManuale, setSceltaManuale] = React.useState(!!preset?.categoriaId);
+  const [storno, setStorno] = React.useState(false);
   const [data, setData] = React.useState(dataPredefinita);
   const [contoId, setContoId] = React.useState<number | null>(
     preset?.contoId ?? (Number(preferenza.leggi(`conto:${voce.id}`, '0')) || null),
@@ -111,6 +113,7 @@ export function PannelloMovimento({
       setDescrizione(m.descrizione);
       setCategoriaId(m.categoriaId);
       setSceltaManuale(true);
+      setStorno(m.storno);
       setData(m.data);
       setContoId(m.contoId);
       setContoDest(m.contoDestinazioneId);
@@ -121,10 +124,12 @@ export function PannelloMovimento({
     }
   }, [dati, contoId]);
 
+  /** Tipo delle categorie da proporre: per uno storno è quello opposto. */
+  const lato = latoMovimento({ tipo, storno });
   const suggerita = React.useMemo(() => {
-    if (!dati || tipo === 'giroconto' || descrizione.trim().length < 3) return null;
-    return suggerisciCategoria(descrizione, tipo, dati.categorie, dati.storico);
-  }, [dati, descrizione, tipo]);
+    if (!dati || lato === 'giroconto' || descrizione.trim().length < 3) return null;
+    return suggerisciCategoria(descrizione, lato, dati.categorie, dati.storico);
+  }, [dati, descrizione, lato]);
 
   // la categoria suggerita viene applicata finché l'utente non ne sceglie una
   React.useEffect(() => {
@@ -137,6 +142,18 @@ export function PannelloMovimento({
     (esistente && esercizi.find((e) => e.id === esistente.esercizioId)?.stato === 'chiuso') ||
     esDelMovimento?.stato === 'chiuso';
   const collegato = esistente && (esistente.origine === 'quota' || esistente.origine === 'donazione');
+
+  /** Cambiando lato la categoria già scelta non è più adatta: si riparte dal suggerimento. */
+  const cambiaLato = (nuovoTipo: TipoMovimento, nuovoStorno: boolean) => {
+    setTipo(nuovoTipo);
+    setStorno(nuovoStorno);
+    const nuovoLato = latoMovimento({ tipo: nuovoTipo, storno: nuovoStorno });
+    if (!sceltaManuale) setCategoriaId(null);
+    else if (dati?.categorie.find((c) => c.id === categoriaId)?.tipo !== nuovoLato) {
+      setCategoriaId(null);
+      setSceltaManuale(false);
+    }
+  };
 
   const salva = async () => {
     const e: Record<string, string> = {};
@@ -157,6 +174,7 @@ export function PannelloMovimento({
       descrizione,
       controparte: controparte || null,
       categoriaId: tipo === 'giroconto' ? null : categoriaId,
+      storno: tipo !== 'giroconto' && storno,
       allegato,
     };
     const r = await esegui(async () => {
@@ -264,14 +282,7 @@ export function PannelloMovimento({
                 aria-checked={tipo === t.valore}
                 data-on={tipo === t.valore}
                 disabled={!!esistente && (collegato || t.valore === 'giroconto' || tipo === 'giroconto')}
-                onClick={() => {
-                  setTipo(t.valore);
-                  if (!sceltaManuale) setCategoriaId(null);
-                  else if (dati?.categorie.find((c) => c.id === categoriaId)?.tipo !== t.valore) {
-                    setCategoriaId(null);
-                    setSceltaManuale(false);
-                  }
-                }}
+                onClick={() => cambiaLato(t.valore, false)}
                 className={cn(
                   'flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground transition-colors disabled:opacity-50',
                   t.cls,
@@ -307,9 +318,22 @@ export function PannelloMovimento({
             />
           </Campo>
 
-          {tipo !== 'giroconto' ? (
+          {tipo !== 'giroconto' && !collegato && !bloccato && (
+            <Interruttore
+              etichetta="È un rimborso o uno storno"
+              descrizione={
+                tipo === 'entrata'
+                  ? "Soldi che tornano indietro da una spesa: riducono l'uscita, non aumentano le entrate."
+                  : "Soldi restituiti a chi li aveva versati: riducono l'entrata, non aumentano le uscite."
+              }
+              checked={storno}
+              onChange={(v) => cambiaLato(tipo, v)}
+            />
+          )}
+
+          {lato !== 'giroconto' ? (
             <Campo
-              etichetta="Categoria"
+              etichetta={storno ? `Categoria di ${lato} da ridurre` : 'Categoria'}
               aiuto={
                 !categoriaId
                   ? 'Puoi lasciarla vuota e sceglierla dopo, ma serve per il rendiconto.'
@@ -318,7 +342,7 @@ export function PannelloMovimento({
             >
               <SceltaCategoria
                 categorie={dati?.categorie ?? []}
-                tipo={tipo}
+                tipo={lato}
                 valore={categoriaId}
                 onValore={(v) => {
                   setCategoriaId(v);

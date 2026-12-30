@@ -27,6 +27,7 @@ import {
   notificaModifica,
   type Istantanea,
 } from './comune';
+import { effettoSullaVoce, latoMovimento } from '@/domain/storni';
 import { leggiEsercizio } from './ente';
 
 // ---------------------------------------------------------------- attribuzioni
@@ -34,6 +35,7 @@ import { leggiEsercizio } from './ente';
 export interface ImputazioneEstesa extends Imputazione {
   data: string;
   tipo: TipoMovimento;
+  storno: boolean;
   descrizione: string;
   importoMovimento: number;
   categoriaNome: string | null;
@@ -43,7 +45,7 @@ export interface ImputazioneEstesa extends Imputazione {
 }
 
 const SELECT_IMPUTAZIONI = `
-  SELECT i.*, m.data, m.tipo, m.descrizione, m.importo AS importoMovimento, m.esercizioId,
+  SELECT i.*, m.data, m.tipo, m.storno, m.descrizione, m.importo AS importoMovimento, m.esercizioId,
          c.nome AS categoriaNome, c.voceD, co.tipo AS tipoConto
     FROM imputazioni i
     JOIN movimenti m ON m.id = i.movimentoId
@@ -59,14 +61,14 @@ export async function imputazioniDi(
     `${SELECT_IMPUTAZIONI} WHERE i.ambito = ? AND i.riferimentoId = ? ORDER BY m.data, m.id`,
     [ambito, riferimentoId],
   );
-  return r.map((x) => conBooleani<ImputazioneEstesa>(x, ['daAccantonamento']));
+  return r.map((x) => conBooleani<ImputazioneEstesa>(x, ['daAccantonamento', 'storno']));
 }
 
 export async function imputazioniMovimento(db: Db, movimentoId: number): Promise<ImputazioneEstesa[]> {
   const r = await db.select<Record<string, unknown>>(`${SELECT_IMPUTAZIONI} WHERE i.movimentoId = ?`, [
     movimentoId,
   ]);
-  return r.map((x) => conBooleani<ImputazioneEstesa>(x, ['daAccantonamento']));
+  return r.map((x) => conBooleani<ImputazioneEstesa>(x, ['daAccantonamento', 'storno']));
 }
 
 async function contestoAttribuzione(
@@ -109,11 +111,12 @@ export async function salvaImputazione(
       id: number;
       data: string;
       tipo: TipoMovimento;
+      storno: number;
       importo: number;
       voceD: string | null;
       esercizioId: number;
     }>(
-      'SELECT m.id, m.data, m.tipo, m.importo, c.voceD, m.esercizioId FROM movimenti m LEFT JOIN categorie c ON c.id = m.categoriaId WHERE m.id = ?',
+      'SELECT m.id, m.data, m.tipo, m.storno, m.importo, c.voceD, m.esercizioId FROM movimenti m LEFT JOIN categorie c ON c.id = m.categoriaId WHERE m.id = ?',
       [i.movimentoId],
     )
   )[0];
@@ -123,7 +126,7 @@ export async function salvaImputazione(
   const altre = (await imputazioniMovimento(db, i.movimentoId)).filter(
     (x) => !(x.ambito === i.ambito && x.riferimentoId === i.riferimentoId),
   );
-  const esito = validaImputazione(i, m, altre, ctx);
+  const esito = validaImputazione(i, { ...m, storno: !!m.storno }, altre, ctx);
   if (esito.errori.length) throw new ErroreUtente(esito.errori.join(' '));
   await db.execute(
     `INSERT INTO imputazioni (movimentoId, ambito, riferimentoId, importo, voce, daAccantonamento) VALUES (?, ?, ?, ?, ?, ?)
@@ -295,8 +298,8 @@ export async function rendicontoDiRaccolta(
   const [imputazioni, beni] = await Promise.all([imputazioniDi(db, 'raccolta', id), beniRaccolta(db, id)]);
   const rendiconto = rendicontoRaccolta(
     imputazioni.map((i) => ({
-      tipo: i.tipo === 'entrata' ? 'entrata' : 'uscita',
-      importo: i.importo,
+      tipo: latoMovimento(i) === 'entrata' ? 'entrata' : 'uscita',
+      importo: effettoSullaVoce(i),
       voce: i.voce,
       tipoConto: i.tipoConto,
     })),

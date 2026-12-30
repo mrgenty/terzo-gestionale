@@ -237,7 +237,7 @@ export async function controlliChiusura(
     }
     const liberi = await db.select<{ id: number; data: string }>(
       `SELECT m.id, m.data FROM movimenti m JOIN categorie c ON c.id = m.categoriaId
-        WHERE m.esercizioId = ? AND c.voceD = 'EA5' AND NOT EXISTS (SELECT 1 FROM cinquePerMille p WHERE p.movimentoId = m.id)`,
+        WHERE m.esercizioId = ? AND c.voceD = 'EA5' AND m.storno = 0 AND NOT EXISTS (SELECT 1 FROM cinquePerMille p WHERE p.movimentoId = m.id)`,
       [esercizioId],
     );
     for (const l of liberi) {

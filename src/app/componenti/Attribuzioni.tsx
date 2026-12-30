@@ -15,6 +15,7 @@ import {
 import { VOCI_5X1000_SPESA } from '@/domain/config/cinquePerMille';
 import { formatData } from '@/domain/date';
 import { formatEuro } from '@/domain/money';
+import { latoMovimento } from '@/domain/storni';
 import { normalizza } from '@/domain/suggerimento';
 import type { TipoMovimento } from '@/domain/types';
 import { elencoMovimenti, type MovimentoEsteso } from '@/data/repo/movimenti';
@@ -55,9 +56,9 @@ export function vociPer(ambito: Ambito, tipo: TipoMovimento): { valore: string; 
   return [];
 }
 
-function vocePredefinita(ambito: Ambito, m: Pick<MovimentoEsteso, 'tipo' | 'categoriaNome'>) {
+function vocePredefinita(ambito: Ambito, m: Pick<MovimentoEsteso, 'tipo' | 'storno' | 'categoriaNome'>) {
   if (ambito === 'raccolta')
-    return voceRaccoltaPredefinita(m.tipo === 'entrata' ? 'entrata' : 'uscita', m.categoriaNome);
+    return voceRaccoltaPredefinita(latoMovimento(m) === 'entrata' ? 'entrata' : 'uscita', m.categoriaNome);
   if (ambito === 'cinquepermille') return '4.5';
   return null;
 }
@@ -188,12 +189,12 @@ export function AttribuzioniMovimento({
                 valore={nuova.importo}
                 onValore={(v) => setNuova({ ...nuova, importo: v })}
               />
-              {vociPer(nuova.ambito, movimento.tipo).length > 0 && (
+              {vociPer(nuova.ambito, latoMovimento(movimento)).length > 0 && (
                 <Select
                   aria-label="Voce del prospetto"
                   valore={nuova.voce ?? undefined}
                   onValore={(v) => setNuova({ ...nuova, voce: v })}
-                  opzioni={vociPer(nuova.ambito, movimento.tipo)}
+                  opzioni={vociPer(nuova.ambito, latoMovimento(movimento))}
                   segnaposto="Voce…"
                 />
               )}
@@ -341,7 +342,7 @@ export function CollegaMovimenti({
           )}
           {elenco.map((m) => {
             const s = scelti.get(m.id);
-            const voci = vociPer(ambito, m.tipo);
+            const voci = vociPer(ambito, latoMovimento(m));
             return (
               <li
                 key={m.id}

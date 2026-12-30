@@ -13,7 +13,9 @@ import {
   type SezioneD,
 } from '../config/modelloD';
 import { ETICHETTE_E, RIGHE_GESTIONE_E, RIGA_INVESTIMENTI_E } from '../config/modelloE';
+import { nomeEsercizio } from '../esercizi';
 import type { Centesimi } from '../money';
+import type { Esercizio } from '../types';
 import { aggregaModelloE, type ColonnaModelloE, type ColonnaRendiconto } from './calcolo';
 
 export type StileRiga = 'titolo' | 'voce' | 'totale' | 'avanzo' | 'totaleGenerale' | 'vuota';
@@ -60,6 +62,20 @@ export interface DocumentoRendiconto {
   conPrecedente: boolean;
   /** Provvisorio finché l'esercizio non è chiuso senza anomalie bloccanti. */
   stato?: 'provvisorio' | 'definitivo';
+}
+
+type Periodo = Pick<Esercizio, 'dataInizio' | 'dataFine'>;
+
+/**
+ * Intestazioni delle colonne con l'anno al posto di "t" e "t-1" dello schema ministeriale.
+ * Senza un esercizio precedente registrato, la seconda colonna (vuota) indica l'anno prima.
+ */
+export function colonneEsercizi(corrente: Periodo, precedente: Periodo | null): [string, string] {
+  const nome = nomeEsercizio(corrente.dataInizio, corrente.dataFine);
+  const prima = precedente
+    ? nomeEsercizio(precedente.dataInizio, precedente.dataFine)
+    : nome.replace(/\d{4}/g, (anno) => String(Number(anno) - 1));
+  return [`Es. ${nome}`, `Es. ${prima}`];
 }
 
 const val = (c: ColonnaRendiconto | null, f: (c: ColonnaRendiconto) => Centesimi) => (c ? f(c) : null);
@@ -168,6 +184,7 @@ function tabellaFigurativi(
 export function documentoModelloD(
   cor: ColonnaRendiconto,
   prec: ColonnaRendiconto | null,
+  colonne?: [string, string],
 ): DocumentoRendiconto {
   const L = ETICHETTE_D;
   const gestione: [Riga | null, Riga | null][] = [];
@@ -282,7 +299,7 @@ export function documentoModelloD(
     intestazione: L.intestazione,
     titolo: L.titolo,
     sottotitolo: L.sottotitolo,
-    colonne: [L.colonnaCorrente, L.colonnaPrecedente],
+    colonne: colonne ?? [L.colonnaCorrente, L.colonnaPrecedente],
     conPrecedente: prec != null,
     tabelle: [
       { tipo: 'doppia', intestazioneSx: 'USCITE', intestazioneDx: 'ENTRATE', righe: gestione },
@@ -361,6 +378,7 @@ function cassaBanca(cor: ColonnaComune, prec: ColonnaComune | null, L: Etichette
 export function documentoModelloE(
   corD: ColonnaRendiconto,
   precD: ColonnaRendiconto | null,
+  colonne?: [string, string],
 ): DocumentoRendiconto {
   const L = ETICHETTE_E;
   const cor = aggregaModelloE(corD);
@@ -488,7 +506,7 @@ export function documentoModelloE(
     intestazione: L.intestazione,
     titolo: L.titolo,
     sottotitolo: L.sottotitolo,
-    colonne: [L.colonnaCorrente, L.colonnaPrecedente],
+    colonne: colonne ?? [L.colonnaCorrente, L.colonnaPrecedente],
     conPrecedente: prec != null,
     tabelle: [
       { tipo: 'doppia', intestazioneSx: 'USCITE', intestazioneDx: 'ENTRATE', righe: gestione },

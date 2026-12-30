@@ -63,6 +63,11 @@ Dopo il salvataggio compare un messaggio con **Annulla**: se hai sbagliato, hai 
 **Giroconto**: quando sposti soldi tra due conti dell'associazione (per esempio prelevi dalla banca per la cassa)
 usa **+ Nuovo → Giroconto**. Non è né un'entrata né un'uscita e non compare nel rendiconto.
 
+**Rimborsi e storni**: se un fornitore ti restituisce una somma pagata in eccesso, registra un'**entrata**, attiva
+**È un rimborso o uno storno** e scegli la categoria di spesa a cui si riferisce. Il saldo del conto aumenta, ma nel
+rendiconto l'importo **riduce quella spesa** invece di aggiungersi alle entrate. Allo stesso modo, un'**uscita** con cui
+restituisci un incasso riduce la categoria di entrata.
+
 ## 4. La prima nota
 
 È l'elenco di tutti i movimenti dell'esercizio. In alto vedi i saldi di ogni conto: fai clic su un conto per vedere

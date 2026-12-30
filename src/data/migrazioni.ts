@@ -436,6 +436,14 @@ CREATE TRIGGER tr_volontariStorico_no_delete BEFORE DELETE ON volontariStorico B
 END;
 `,
   },
+  {
+    versione: 5,
+    descrizione: 'Storni e rimborsi: movimenti che riducono una categoria del tipo opposto',
+    sql: `
+ALTER TABLE movimenti ADD COLUMN storno INTEGER NOT NULL DEFAULT 0
+  CHECK (storno IN (0, 1) AND (storno = 0 OR tipo <> 'giroconto'));
+`,
+  },
 ];
 
 export const VERSIONE_SCHEMA = MIGRAZIONI[MIGRAZIONI.length - 1].versione;

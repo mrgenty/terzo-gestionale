@@ -6,7 +6,7 @@ import {
   type CategoriaPerCalcolo,
   type MovimentoPerCalcolo,
 } from './calcolo';
-import { documentoModelloD, documentoModelloE, righeDocumento } from './documento';
+import { colonneEsercizi, documentoModelloD, documentoModelloE, righeDocumento } from './documento';
 import { SEZIONI_GESTIONE, SEZIONE_INVESTIMENTI, VOCI_D, codiceVoce } from '../config/modelloD';
 import { RIGHE_GESTIONE_E } from '../config/modelloE';
 import { PIANO_DEI_CONTI_PREDEFINITO } from '../config/pianoDeiConti';
@@ -65,6 +65,21 @@ describe('aggregazione per voce', () => {
     expect(r.movimentiPerVoce.EA1).toEqual([1, 5]);
     expect(r.nonCategorizzati).toEqual([3]);
     expect(r.mappaturaNonValida).toEqual([4]);
+  });
+});
+
+describe('intestazioni delle colonne', () => {
+  const es = (dataInizio: string, dataFine: string) => ({ dataInizio, dataFine });
+
+  it("riportano l'anno dell'esercizio e del precedente", () => {
+    expect(colonneEsercizi(es('2026-01-01', '2026-12-31'), es('2025-01-01', '2025-12-31'))).toEqual([
+      'Es. 2026',
+      'Es. 2025',
+    ]);
+  });
+
+  it('indicano entrambi gli anni a cavallo e ricavano il precedente se manca', () => {
+    expect(colonneEsercizi(es('2025-09-01', '2026-08-31'), null)).toEqual(['Es. 2025/2026', 'Es. 2024/2025']);
   });
 });
 

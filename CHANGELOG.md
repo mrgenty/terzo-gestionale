@@ -5,7 +5,7 @@ Formato ispirato a [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Le 
 
 ## [Non rilasciato]
 
-## [0.5.0] – 2026-12-30 (beta)
+## [0.5.0] – 2026-12-31 (beta)
 
 Aggiorna lo schema del database: dopo l'aggiornamento gli archivi non si aprono più con le versioni precedenti.
 Prima di aggiornarli il programma ne salva una copia.
